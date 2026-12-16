@@ -721,7 +721,7 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
    <button class="tile" onclick="ir('almacen')">Almacén / Inventario</button>
    <button class="tile" onclick="ir('cuentas')">Cuentas por pagar y cobrar</button>
    <button class="tile" onclick="ir('altas')">Altas</button>
-   <button class="tile" onclick="ir('explorador')">🔎 Explorador de tablas</button>
+   <button class="tile" onclick="ir('explorador')">Explorador de tablas</button>
   </div>
   <div class="panel"><h2>Hoy en tu tienda</h2><div id="resumen-hoy"></div>
   <div class="acciones"><button class="grande sec chico" onclick="ir('metricas')">Ver métricas</button>
@@ -867,10 +867,10 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
   <button class="grande sec" onclick="ir('metricas')">Métricas</button></div></div></section>
  <section id="pantalla-altas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2>Altas</h2><p>Elige qué dar de alta. El folio se genera solo: CLI, PROV, NP y LOC consecutivos.</p>
-  <div class="row"><button class="grande" onclick="verAlta('cliente')">👤 Cliente</button>
-  <button class="grande" onclick="verAlta('proveedor')">🚚 Proveedor</button>
-  <button class="grande" onclick="verAlta('producto')">📦 Producto</button>
-  <button class="grande" onclick="verAlta('localidad')">🏬 Localidad de almacén</button></div>
+  <div class="row"><button class="grande" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px" onclick="verAlta('cliente')"><span style="font-size:40px;line-height:1">👤</span><span>Cliente</span></button>
+  <button class="grande" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px" onclick="verAlta('proveedor')"><span style="font-size:40px;line-height:1">🚚</span><span>Proveedor</span></button>
+  <button class="grande" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px" onclick="verAlta('producto')"><span style="font-size:40px;line-height:1">📦</span><span>Producto</span></button>
+  <button class="grande" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px" onclick="verAlta('localidad')"><span style="font-size:40px;line-height:1">🏬</span><span>Localidad de almacén</span></button></div>
   <div id="alta-aviso"></div>
   <div class="alta-panel oculto" id="alta-cliente"><h3>Cliente</h3><div class="form">
   <label>Nombre*<input id="a-cli-nombre"></label><label>Teléfono<input id="a-cli-tel"></label>
@@ -960,7 +960,7 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  $('proveedores').innerHTML=E.proveedores.map(p=>`<p>${p.folio||''} ${p.nombre} — crédito ${p.dias_credito} días <button class="grande chico" onclick="toggleActivo('proveedores',${p.id})">Activo/Inactivo</button></p>`).join('');
  $('fiado').innerHTML=E.fiado.length?E.fiado.map(f=>`<p><b>${f.cliente}</b> debe <b>${pesos(f.saldo_centavos)}</b>
    <input id="abono-${f.id}" type="number" min="0" step="1" placeholder="Monto $">
-   <button class="grande sec chico" onclick="abonar(${f.id})">Registrar abono</button></p>`).join(''):'<p>Nadie debe. 🎉</p>';
+   <button class="grande sec chico" onclick="abonar(${f.id})">Registrar abono</button></p>`).join(''):'<p>Nadie debe. </p>';
  $('reportes').innerHTML=`<p class="total">Hoy: ${pesos(E.ventas_hoy.total_centavos)}</p><p>${E.ventas_hoy.tickets} ventas</p>`+
    E.margen.map(m=>`<p>${m.nombre}: ${m.unidades_vendidas} vendidos, margen $${m.margen_pesos.toFixed(2)}</p>`).join('');
  if($('np-sku'))$('np-sku').value=E.siguiente_sku;
@@ -1129,7 +1129,7 @@ function subirPdf(){const f=$('doc-pdf').files[0];if(!f){toast('Elige primero el
 
 function verAlta(n){document.querySelectorAll('.alta-panel').forEach(x=>x.classList.add('oculto'));
  const el=$('alta-'+n);if(el)el.classList.remove('oculto')}
-function avisoAlta(msg){const a=$('alta-aviso');if(a)a.innerHTML='<p><b>✅ '+msg+'</b></p>'}
+function avisoAlta(msg){const a=$('alta-aviso');if(a)a.innerHTML='<p><b>'+msg+'</b></p>'}
 let EXP={cols:[],filas:[],ocultas:new Set()};
 function pintarExplorador(){$('exp-deptos').innerHTML=Object.keys(E.tablas_depto||{}).map(d=>
  `<button class="grande chico" onclick="verTablasDepto('${d}')">${d}</button>`).join(' ')}
