@@ -98,7 +98,7 @@ def estado():
         "siguiente_sku": "NP-%06d" % (q("SELECT COALESCE(MAX(CAST(substr(sku,4) AS INTEGER)),0)+1 AS n FROM productos WHERE negocio_id=? AND sku LIKE 'NP-%'",(NEGOCIO,))[0]["n"]),
         "producto_proveedores": q("""SELECT pp.producto_id, pr.folio, pr.nombre, pp.precio_compra_centavos, pp.lead_time_dias, pp.es_principal
                                      FROM producto_proveedores pp JOIN proveedores pr ON pr.id=pp.proveedor_id WHERE pp.activo=1"""),
-        "departamentos": q("SELECT id,nombre FROM departamentos WHERE negocio_id=? AND activo=1",(NEGOCIO,)),
+        "tablas_depto":TABLAS_DEPTO,"departamentos": q("SELECT id,nombre FROM departamentos WHERE negocio_id=? AND activo=1",(NEGOCIO,)),
         "usuarios": q("""SELECT u.id,u.nombre,u.rol,u.activo,COALESCE(d.nombre,'Sin departamento') AS departamento
                              FROM usuarios u LEFT JOIN departamentos d ON d.id=u.departamento_id WHERE u.negocio_id=?""",(NEGOCIO,)),
         "modulos_config": q("SELECT m.clave,m.nombre_menu,nm.activo FROM modulos m JOIN negocio_modulos nm ON nm.modulo_clave=m.clave WHERE nm.negocio_id=? ORDER BY m.orden_menu",(NEGOCIO,)),
@@ -212,6 +212,18 @@ def buscar_sugerencias(q):
     con.close(); return out[:12]
 
 
+TABLAS_DEPTO={"Ventas":["ventas","venta_detalle","pagos","pedidos","pedido_detalle","clientes"],
+ "Almacén":["productos","inventario","movimientos_inventario","localidades"],
+ "Compras":["compras","compra_detalle","proveedores","cuentas_por_pagar"],
+ "Caja":["cortes_caja","cuentas_por_cobrar","abonos"],
+ "Sistema":["negocios","usuarios","departamentos","modulos","configuracion","auditoria"]}
+def consultar_tabla(nombre):
+    permitidas={t for v in TABLAS_DEPTO.values() for t in v}
+    if nombre not in permitidas: return {"error":"Tabla no permitida"}
+    con=db(); cur=con.execute(f"SELECT * FROM {nombre} LIMIT 500")
+    cols=[d[0] for d in cur.description]; filas=[list(r) for r in cur.fetchall()]; con.close()
+    return {"tabla":nombre,"columnas":cols,"filas":filas}
+
 def cancelar_venta(d):
     import hashlib
     con=db()
@@ -278,6 +290,11 @@ def alta_producto(d):
     if costo<=0: raise ValueError("El costo de compra es obligatorio para calcular el margen")
     existencia=float(d.get("existencia") or 0)
     con=db()
+    cod=(d.get("codigo_barras") or "").strip()
+    if cod and con.execute("SELECT 1 FROM productos WHERE negocio_id=? AND codigo_barras=? AND activo=1",(NEGOCIO,cod)).fetchone():
+        con.close(); raise ValueError("Candado anti-duplicado: ese código de barras ya está dado de alta")
+    if con.execute("SELECT 1 FROM productos WHERE negocio_id=? AND lower(nombre)=lower(?) AND activo=1",(NEGOCIO,nombre)).fetchone():
+        con.close(); raise ValueError("Candado anti-duplicado: ya existe un producto con ese nombre")
     try:
         con.execute("BEGIN")
         n=con.execute("SELECT COALESCE(MAX(CAST(substr(sku,4) AS INTEGER)),0)+1 FROM productos WHERE negocio_id=? AND sku LIKE 'NP-%'",(NEGOCIO,)).fetchone()[0]; sku=f"NP-{n:06d}"
@@ -698,7 +715,8 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
    <button class="tile" onclick="ir('inventario')">Productos</button>
    <button class="tile" onclick="ir('almacen')">Almacén / Inventario</button>
    <button class="tile" onclick="ir('cuentas')">Cuentas por pagar y cobrar</button>
-   <button class="tile" onclick="ir('altas')">Altas todo en uno</button>
+   <button class="tile" onclick="ir('altas')">Altas</button>
+   <button class="tile" onclick="ir('explorador')">🔎 Explorador de tablas</button>
   </div>
   <div class="panel"><h2>Hoy en tu tienda</h2><div id="resumen-hoy"></div>
   <div class="acciones"><button class="grande sec chico" onclick="ir('metricas')">Ver métricas</button>
@@ -840,26 +858,31 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
   <div class="acciones"><button class="grande" onclick="ir('fiado')">Cobrar fiado</button>
   <button class="grande sec" onclick="ir('metricas')">Métricas</button></div></div></section>
  <section id="pantalla-altas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
-  <div class="panel"><h2>Altas todo en uno</h2><p>El folio se genera solo: CLI, PROV, NP y LOC consecutivos.</p>
-  <h3>Cliente</h3><div class="form">
+  <div class="panel"><h2>Altas</h2><p>Elige qué dar de alta. El folio se genera solo: CLI, PROV, NP y LOC consecutivos.</p>
+  <div class="row"><button class="grande" onclick="verAlta('cliente')">👤 Cliente</button>
+  <button class="grande" onclick="verAlta('proveedor')">🚚 Proveedor</button>
+  <button class="grande" onclick="verAlta('producto')">📦 Producto</button>
+  <button class="grande" onclick="verAlta('localidad')">🏬 Localidad de almacén</button></div>
+  <div id="alta-aviso"></div>
+  <div class="alta-panel oculto" id="alta-cliente"><h3>Cliente</h3><div class="form">
   <label>Nombre*<input id="a-cli-nombre"></label><label>Teléfono<input id="a-cli-tel"></label>
   <label>Correo<input id="a-cli-email"></label><label>RFC<input id="a-cli-rfc"></label>
   <label>Límite crédito $<input id="a-cli-limite" type="number" value="500"></label>
-  <button class="grande" onclick="altaClienteTodo()">Alta cliente</button></div>
-  <h3>Proveedor</h3><div class="form">
+  <button class="grande" onclick="altaClienteTodo()">Alta cliente</button></div></div>
+  <div class="alta-panel oculto" id="alta-proveedor"><h3>Proveedor</h3><div class="form">
   <label>Nombre / razón social*<input id="a-prov-nombre"></label><label>Contacto<input id="a-prov-contacto"></label>
   <label>Teléfono<input id="a-prov-tel"></label><label>Correo<input id="a-prov-email"></label>
   <label>RFC<input id="a-prov-rfc"></label><label>Días crédito<input id="a-prov-credito" type="number" value="0"></label>
   
-  <button class="grande" onclick="altaProveedorTodo()">Alta proveedor</button></div>
-  <h3>Producto</h3><div class="form">
+  <button class="grande" onclick="altaProveedorTodo()">Alta proveedor</button></div></div>
+  <div class="alta-panel oculto" id="alta-producto"><h3>Producto</h3><div class="form">
   <label>Nombre*<input id="a-prod-nombre"></label><label>Precio $*<input id="a-prod-precio" type="number" step="0.5"></label>
   <label>Costo $<input id="a-prod-costo" type="number" step="0.5"></label><label>Código de barras<input id="a-prod-codigo"></label>
   <label>Existencia inicial<input id="a-prod-existencia" type="number" value="0"></label>
-  <button class="grande" onclick="altaProductoTodo()">Alta producto</button></div>
-  <h3>Localidad de almacén</h3><div class="form">
+  <button class="grande" onclick="altaProductoTodo()">Alta producto</button></div></div>
+  <div class="alta-panel oculto" id="alta-localidad"><h3>Localidad de almacén</h3><div class="form">
   <label>Nombre*<input id="a-loc-nombre"></label>
-  <button class="grande" onclick="altaAlmacenTodo()">Alta localidad</button></div></div></section>
+  <button class="grande" onclick="altaAlmacenTodo()">Alta localidad</button></div></div></div></section>
  <section id="pantalla-metricas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2>Métricas de tu tienda</h2><div id="metricas"></div>
   <p>Estas son las métricas base. Dime cuáles quieres ver tú y las dejamos fijas aquí.</p></div></section>
@@ -893,7 +916,7 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
   <h3>Panel de administrador — textbox de captura</h3>
   <p>Habilita o deshabilita campos de captura por pantalla. Lo obligatorio no se apaga a la ligera.</p>
   <div id="campos-config"></div></div></section>
- <section id="pantalla-explorador" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-explorador-viejo" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2>Explorador de tablas por módulo</h2>
   <p>Una pantalla por tabla: campos en blanco para capturar, con su tipo, si es obligatorio, llave o referencia. Lo automático (id, uuid, fecha) lo llena el sistema. Captura directa protegida con PIN de gerente.</p>
   <div id="explorador-modulos"></div><div id="explorador-tabla"></div></div></section>
@@ -904,6 +927,11 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
    onkeydown="if(event.key==='Enter'){event.preventDefault();consultarCodigo()}"></label>
   <button class="grande" onclick="consultarCodigo()">Consultar código</button></div>
   <div id="cat-resultado"></div></div></section>
+<section id="pantalla-explorador" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <div class="panel"><h2>Explorador de tablas por departamento</h2>
+ <div id="exp-deptos"></div><div id="exp-tablas"></div>
+ <label>Filtrar filas <input id="exp-filtro" placeholder="Escribe para filtrar" oninput="pintarTablaExp()"></label>
+ <div id="exp-columnas"></div><div id="exp-resultado" style="overflow:auto"></div></div></section>
 </main><div id="toast"></div>
 <script>
 let E=null,cuenta={};
@@ -998,7 +1026,7 @@ function pintarProductos(){const q=$('buscar').value.trim();
     <small>(catálogo, falta alta con precio)</small></p>`).join('')
   :'<p>Sin sugerencias. Revisa la captura o da de alta el producto.</p>'},180)}
 async function escanear(){const q=$('buscar').value.trim();if(!q)return;
- const cant=parseFloat(val('entrada-cantidad'))||1;
+ const cant=cantidadValida();if(cant===null)return;
  const p=E.productos.find(x=>(x.codigo_barras||'')===q||(x.sku||'').toLowerCase()===q.toLowerCase());
  if(p){cuenta[p.id]=(cuenta[p.id]||0)+cant;pintarCuenta();
   $('buscar').value='';$('entrada-cantidad').value=1;pintarProductos();toast(cant+' × '+p.nombre);return}
@@ -1047,9 +1075,39 @@ async function consultarCodigo(){const c=val('cat-codigo').trim();if(!c)return;
    <p>Fuente: ${d.fuente}${d.sku?' · SKU local '+d.sku:''}</p>
    <p>Para venderlo solo falta darlo de alta con precio y costo en Productos.</p>`
   :`<p>${d.mensaje}</p>`}
-function agregarConCantidad(id){const cant=parseFloat(val('entrada-cantidad'))||1;
+function cantidadValida(){let c=parseFloat(val('entrada-cantidad'))||1;
+ if(c>1000){alert('Candado: máximo 1000 piezas por captura.');return null}
+ if(c>10&&!confirm('Vas a registrar '+c+' piezas. ¿Es correcto?'))return null;return c}
+function agregarConCantidad(id){const cant=cantidadValida();if(cant===null)return;
  cuenta[id]=(cuenta[id]||0)+cant;pintarCuenta();$('entrada-cantidad').value=1;
  $('buscar').value='';pintarProductos();$('buscar').focus()}
+function verAlta(n){document.querySelectorAll('.alta-panel').forEach(x=>x.classList.add('oculto'));
+ const el=$('alta-'+n);if(el)el.classList.remove('oculto')}
+function avisoAlta(msg){const a=$('alta-aviso');if(a)a.innerHTML='<p><b>✅ '+msg+'</b></p>'}
+let EXP={cols:[],filas:[],ocultas:new Set()};
+function pintarExplorador(){$('exp-deptos').innerHTML=Object.keys(E.tablas_depto||{}).map(d=>
+ `<button class="grande chico" onclick="verTablasDepto('${d}')">${d}</button>`).join(' ')}
+function verTablasDepto(d){$('exp-tablas').innerHTML=(E.tablas_depto[d]||[]).map(t=>
+ `<button class="grande chico" onclick="cargarTabla('${t}')">${t}</button>`).join(' ')}
+async function cargarTabla(t){const d=await(await fetch('/api/tabla/'+t)).json();
+ EXP={cols:d.columnas||[],filas:d.filas||[],ocultas:new Set()};
+ $('exp-columnas').innerHTML='<p><b>Columnas:</b> '+EXP.cols.map(c=>
+  `<label style="display:inline"><input type="checkbox" checked onchange="toggleCol('${c}',this.checked)"> ${c}</label>`).join(' ')+'</p>';
+ pintarTablaExp()}
+function toggleCol(c,on){on?EXP.ocultas.delete(c):EXP.ocultas.add(c);pintarTablaExp()}
+function pintarTablaExp(){const f=($('exp-filtro').value||'').toLowerCase();
+ const idx=EXP.cols.map((c,i)=>i).filter(i=>!EXP.ocultas.has(EXP.cols[i]));
+ const filas=EXP.filas.filter(r=>!f||r.join(' ').toLowerCase().includes(f));
+ $('exp-resultado').innerHTML='<table border="1" cellspacing="0" cellpadding="4"><tr>'+
+  idx.map(i=>'<th>'+EXP.cols[i]+'</th>').join('')+'</tr>'+
+  filas.slice(0,200).map(r=>'<tr>'+idx.map(i=>'<td>'+(r[i]??'')+'</td>').join('')+'</tr>').join('')+
+  '</table><p>'+filas.length+' filas</p>'}
+const _postOriginal=post;
+post=async function(ruta,datos){const r=await _postOriginal(ruta,datos);
+ if(r&&!r.error&&ruta.startsWith('/api/')&&['producto','cliente','proveedor','almacen'].some(x=>ruta.includes(x))){
+  avisoAlta('Alta registrada en sistema'+(r.folio?' con folio '+r.folio:'')+'.');
+  document.querySelectorAll('.alta-panel input').forEach(i=>{if(i.type!=='checkbox')i.value=''});}
+ return r};
 function cielo(){const h=new Date().getHours()+new Date().getMinutes()/60;
  const stops=[[0,'#0b1026','#1b2a4a','Madrugada en el valle'],[6,'#f7b267','#f4845f','Amanecer en el valle'],
  [9,'#7ec8f7','#dff5ff','Mañana en el valle'],[16,'#5db9f5','#cdeffd','Tarde en el valle'],
@@ -1075,8 +1133,21 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers(); self.wfile.write(body)
     def do_GET(self):
-        if urlparse(self.path).path == "/api/estado":
+        ruta=urlparse(self.path).path
+        if ruta == "/api/estado":
             self.send_json(estado())
+        elif ruta == "/api/buscar":
+            from urllib.parse import parse_qs
+            q=parse_qs(urlparse(self.path).query).get("q",[""])[0]
+            self.send_json(buscar_sugerencias(q))
+        elif ruta.startswith("/api/codigo/"):
+            self.send_json(buscar_codigo(ruta.split("/api/codigo/")[1]))
+        elif ruta.startswith("/api/tabla/"):
+            self.send_json(consultar_tabla(ruta.split("/api/tabla/")[1]))
+        elif ruta.startswith("/api/ticket/"):
+            pdf=ticket_pdf(ruta.split("/api/ticket/")[1])
+            self.send_response(200);self.send_header("Content-Type","application/pdf")
+            self.send_header("Content-Length",str(len(pdf)));self.end_headers();self.wfile.write(pdf)
         else:
             body = HTML.encode()
             self.send_response(200)
