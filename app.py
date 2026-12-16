@@ -738,7 +738,7 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
      <input id="buscar" placeholder="Escanea o escribe el código y presiona Enter" autofocus
       oninput="pintarProductos()" onkeydown="if(event.key==='Enter'){event.preventDefault();escanear()}"></label>
    </div>
-   <p><small>El escáner marca 1 en automático. Si el cliente lleva 4, escribe 4 en cantidad y pasa el código una sola vez.</small></p>
+   
    <div id="productos"></div>
   </div><div>
    <h3>Lo que se lleva el cliente</h3><div id="cuenta"></div>
@@ -747,10 +747,12 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
    <h3>Tipo de cobro</h3>
    <div class="acciones">
     <button class="grande" id="btn-efectivo" disabled onclick="cobrarEfectivo()">Cobrar en efectivo</button>
+   <label>Efectivo recibido $ (opcional)<input id="efectivo-recibido" type="number" min="0" step="0.5" placeholder="Ej. 100"></label>
+   <div id="cambio-guia"></div>
     <button class="grande sec" disabled title="Pospuesta por ahora">Tarjeta (próximamente)</button>
    </div>
    <div id="gracias" style="display:none;text-align:center;padding:18px">
-     <h2>¡Gracias por su compra!</h2><p id="gracias-folio"></p></div>
+     <h2>¡Gracias por su compra!</h2><p id="gracias-folio"></p><div id="gracias-cambio"></div></div>
   </div></div></div></section>
  <section id="pantalla-factura" class="oculto"><button class="volver" onclick="ir('ventas')">◀ Volver a Ventas</button>
   <div class="panel"><h2>Venta con factura</h2><p>Usa la cuenta actual del punto de venta y captura los datos fiscales. La factura queda pendiente de timbrar con tu PAC.</p>
@@ -998,13 +1000,18 @@ function pintarCuenta(){let t=0,n=0,html='';for(const[id,c]of Object.entries(cue
  const hay=Object.keys(cuenta).length>0;if($('btn-efectivo'))$('btn-efectivo').disabled=!hay}
 function quitar(id){delete cuenta[id];pintarCuenta()}
 async function cobrarEfectivo(){const items=Object.entries(cuenta).map(([id,c])=>({producto_id:+id,cantidad:c}));
+ if(!items.length){toast('La cuenta está vacía');return}
+ const recibido=parseFloat(val('efectivo-recibido'))||0;
  const r=await fetch('/api/venta',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({items,forma:'efectivo'})});
  const d=await r.json();if(!r.ok){toast(d.error);return}
- cuenta={};$('gracias').style.display='block';
+ cuenta={};pintarCuenta();
+ const cambio=recibido-(d.total_centavos/100);
+ $('gracias').style.display='block';
  $('gracias-folio').textContent='Folio '+d.folio+' · Total '+pesos(d.total_centavos);
- await cargar();pintarCuenta();$('buscar').value='';$('entrada-cantidad').value=1;$('buscar').focus();
- setTimeout(()=>{$('gracias').style.display='none'},3500)}
+ $('gracias-cambio').innerHTML=recibido?('<h3>Cambio a devolver: '+pesos(Math.round(Math.max(cambio,0)*100))+'</h3><p>Recibido '+pesos(Math.round(recibido*100))+'</p>'):'';
+ $('efectivo-recibido').value='';$('buscar').value='';$('entrada-cantidad').value=1;pintarProductos();$('buscar').focus();
+ setTimeout(()=>{$('gracias').style.display='none'},6000)}
 function agregar(id){cuenta[id]=(cuenta[id]||0)+1;pintarCuenta()}
 async function cobrar(forma){const items=Object.entries(cuenta).map(([id,c])=>({producto_id:+id,cantidad:c}));
  const r=await fetch('/api/venta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,forma,pin_gerente:val('pin-fiado')})});
@@ -1021,7 +1028,7 @@ function pintarProductos(){const q=$('buscar').value.trim();
    `<p>${x.sku} · ${x.nombre} · ${pesos(x.precio_centavos)}
     <button class="grande chico" onclick="agregarConCantidad(${x.id})">Agregar</button></p>`:
    `<p>${x.codigo} · ${x.nombre}${x.marca?' · '+x.marca:''}${x.presentacion?' · '+x.presentacion:''}
-    <small>(catálogo, falta alta con precio)</small></p>`).join('')
+    <button class="grande chico" onclick="altaRapidaCatalogo('${x.codigo}','${(x.nombre||'').replace(/'/g,'')}')">Dar de alta y agregar</button></p>`).join('')
   :'<p>Sin sugerencias. Revisa la captura o da de alta el producto.</p>'},180)}
 async function escanear(){const q=$('buscar').value.trim();if(!q)return;
  const cant=cantidadValida();if(cant===null)return;
@@ -1141,6 +1148,12 @@ post=async function(ruta,datos){const r=await _postOriginal(ruta,datos);
   avisoAlta('Alta registrada en sistema'+(r.folio?' con folio '+r.folio:'')+'.');
   document.querySelectorAll('.alta-panel input').forEach(i=>{if(i.type!=='checkbox')i.value=''});}
  return r};
+async function altaRapidaCatalogo(codigo,nombre){
+ const precio=prompt('Precio de venta $ para '+nombre);if(!precio)return;
+ const costo=prompt('Costo de compra $ para '+nombre);if(!costo)return;
+ const d=await post('/api/producto',{nombre,precio:+precio,costo:+costo,codigo_barras:codigo,existencia:0});
+ if(d&&!d.error){toast('Alta registrada '+d.folio);await cargar();
+  const p=E.productos.find(x=>x.sku===d.folio);if(p)agregarConCantidad(p.id)}}
 function cielo(){const h=new Date().getHours()+new Date().getMinutes()/60;
  const stops=[[0,'#0b1026','#1b2a4a','Madrugada en el valle'],[6,'#f7b267','#f4845f','Amanecer en el valle'],
  [9,'#7ec8f7','#dff5ff','Mañana en el valle'],[16,'#5db9f5','#cdeffd','Tarde en el valle'],
