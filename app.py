@@ -474,8 +474,8 @@ def toggle_activo(d):
     _audit(con,tabla,int(d["id"]),"activo/inactivo","cambio de estado"); con.commit(); con.close(); return {"ok":True}
 
 def venta_con_factura(d):
-    venta=registrar_venta(d.get("items") or [], d.get("forma","efectivo"))
     if not (d.get("rfc") and d.get("razon_social")): raise ValueError("RFC y razón social obligatorios para factura")
+    venta=registrar_venta(d.get("items") or [], d.get("forma","efectivo"))
     con=db()
     folio=f"FAC-{venta['folio']:04d}"
     con.execute("""INSERT INTO facturas_solicitadas (uuid,negocio_id,venta_id,folio,rfc,razon_social,direccion_fiscal,email)
@@ -942,9 +942,7 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  E=await r.json()}catch(e){const d=$('error');d.style.display='block';
  d.innerHTML='<h2>Algo no cargó</h2><p>'+e.message+'</p><p>Revisa que la terminal siga abierta con <b>py app.py</b> y recarga la página.</p>';return}document.body.dataset.skin=E.skin;
  $('titulo').textContent=E.negocio.nombre;
- $('menu').innerHTML=E.menu.map(m=>`<button class="tile" onclick="ir('${m.clave}')">${m.nombre_menu}</button>`).join('');
  if($('buscar'))$('buscar').value=''; pintarProductos();
- $('cliente-venta').innerHTML=E.clientes.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
  const opts=E.productos.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');
  $('aj-producto').innerHTML=opts; $('co-producto').innerHTML=opts;
  $('co-proveedor').innerHTML=E.proveedores.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');
@@ -991,7 +989,7 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  $('cuentas-pagar').innerHTML=E.cuentas_pagar.length?E.cuentas_pagar.map(c=>`<p>${c.proveedor} · ${pesos(c.saldo_centavos)} · vence ${c.fecha_vencimiento||''}</p>`).join(''):'<p>Sin cuentas por pagar.</p>';
  $('ordenes-lista').innerHTML=E.compras.length?E.compras.map(c=>`<p>OC-${String(c.id).padStart(4,'0')} · ${c.proveedor} · ${pesos(c.total_centavos)} · ${c.estado}</p>`).join(''):'<p>Sin órdenes todavía.</p>';
  if($('datos'))$('datos').innerHTML='<p><b>'+E.tablas.length+' tablas</b></p>'+E.tablas.map(t=>`<p>${t.name}</p>`).join('');
- pintarCuenta();}
+ pintarExplorador();pintarCuenta();}
 function pintarCuenta(){let t=0,n=0,html='';for(const[id,c]of Object.entries(cuenta)){const p=E.productos.find(x=>x.id==id);
  t+=c*p.precio_centavos;n+=c;html+=`<p>${c} × ${p.nombre} = ${pesos(c*p.precio_centavos)}
  <button class="grande chico" onclick="quitar(${id})">Quitar</button></p>`}
@@ -1081,6 +1079,41 @@ function cantidadValida(){let c=parseFloat(val('entrada-cantidad'))||1;
 function agregarConCantidad(id){const cant=cantidadValida();if(cant===null)return;
  cuenta[id]=(cuenta[id]||0)+cant;pintarCuenta();$('entrada-cantidad').value=1;
  $('buscar').value='';pintarProductos();$('buscar').focus()}
+
+function val(id){const e=$(id);return e?e.value:''}
+let post=async function(ruta,datos,msg,pantalla){try{const r=await fetch(ruta,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(datos||{})});
+ const d=await r.json().catch(()=>({error:'Respuesta no válida del servidor'}));
+ if(!r.ok||d.error){toast(d.error||'No se pudo guardar');return d}
+ if(msg)toast(msg+(d.folio?' · Folio '+d.folio:''));
+ await cargar();if(pantalla)ir(pantalla);return d}catch(e){toast('No se pudo conectar con el ERP. Revisa que siga abierto con py app.py');return{error:String(e)}}};
+function altaClienteTodo(){post('/api/cliente',{nombre:val('a-cli-nombre'),telefono:val('a-cli-tel'),email:val('a-cli-email'),rfc:val('a-cli-rfc'),limite_credito:val('a-cli-limite')},'Cliente guardado')}
+function altaProveedorTodo(){post('/api/proveedor',{nombre:val('a-prov-nombre'),contacto:val('a-prov-contacto'),telefono:val('a-prov-tel'),email:val('a-prov-email'),rfc:val('a-prov-rfc'),dias_credito:val('a-prov-credito')},'Proveedor guardado')}
+function altaProductoTodo(){post('/api/producto',{nombre:val('a-prod-nombre'),precio:val('a-prod-precio'),costo:val('a-prod-costo'),codigo_barras:val('a-prod-codigo'),existencia:val('a-prod-existencia')},'Producto guardado')}
+function altaAlmacenTodo(){post('/api/almacen',{nombre:val('a-loc-nombre')},'Localidad guardada')}
+function altaProducto(){post('/api/producto',{nombre:val('np-nombre'),concepto:val('np-concepto'),precio:val('np-precio'),costo:val('np-costo'),proveedor_id:val('np-proveedor')||null,lead_time_dias:val('np-lead'),codigo_barras:val('np-codigo'),existencia:val('np-existencia')},'Producto guardado','inventario')}
+function ajustar(){post('/api/ajuste',{producto_id:+val('aj-producto'),existencia_real:val('aj-existencia'),pin_gerente:val('aj-pin'),motivo:val('aj-motivo')},'Conteo guardado','inventario')}
+function registrarCompra(){post('/api/compra',{proveedor_id:+val('co-proveedor'),producto_id:+val('co-producto'),cantidad:val('co-cantidad'),costo:val('co-costo')},'Compra recibida','compras')}
+function crearOrden(){post('/api/orden-compra',{proveedor_id:+val('co-proveedor'),producto_id:+val('co-producto'),cantidad:val('co-cantidad'),costo:val('co-costo')},'Orden de compra creada','compras')}
+function altaProveedor(){post('/api/proveedor',{nombre:val('npr-nombre'),telefono:val('npr-telefono'),dias_credito:val('npr-credito')},'Proveedor guardado','compras')}
+function altaProveedor2(){post('/api/proveedor',{nombre:val('npr2-nombre'),razon_comercial:val('npr2-comercial'),rfc:val('npr2-rfc'),domicilio_fiscal:val('npr2-domfiscal'),domicilio_fisico:val('npr2-domfisico'),vendedor:val('npr2-vendedor'),telefono:val('npr2-telefono'),email:val('npr2-email'),pdf_fiscal_anexado:$('npr2-pdf').checked,dias_credito:val('npr2-credito')},'Proveedor guardado','proveedores')}
+function altaCliente(){post('/api/cliente',{nombre:val('nc-nombre'),telefono:val('nc-telefono'),limite_credito:val('nc-limite')},'Cliente guardado','fiado')}
+function altaCliente2(){post('/api/cliente',{nombre:val('nc2-nombre'),telefono:val('nc2-telefono'),email:val('nc2-email'),rfc:val('nc2-rfc'),direccion:val('nc2-direccion'),notas:val('nc2-notas'),limite_credito:val('nc2-limite')},'Cliente guardado','clientes')}
+function altaAlmacen(){post('/api/almacen',{nombre:val('al-nombre')},'Localidad guardada','almacen')}
+function crearPedido(){post('/api/pedido',{cliente_id:val('pe-cliente')?+val('pe-cliente'):null,items:[{producto_id:+val('pe-producto'),cantidad:val('pe-cantidad')}],fecha_promesa:val('pe-fecha'),notas:val('pe-notas')},'Pedido guardado','pedidos')}
+function convertirPedido(id){post('/api/pedido/convertir',{pedido_id:id},'Pedido convertido a venta','pedidos')}
+function recibirCompra(id){post('/api/compra/recibir',{compra_id:id},'Mercancía recibida','compras')}
+function toggleActivo(tabla,id){post('/api/toggle',{tabla,id},'Estado actualizado')}
+async function cobrarFactura(){const items=Object.entries(cuenta).map(([id,c])=>({producto_id:+id,cantidad:c}));
+ const d=await post('/api/venta-factura',{items,forma:val('fac-forma'),rfc:val('fac-rfc'),razon_social:val('fac-razon'),direccion_fiscal:val('fac-direccion'),email:val('fac-email')},'Venta registrada, factura pendiente de timbrar','ventas');
+ if(d&&!d.error){cuenta={};pintarCuenta()}}
+async function consultaTabla(t){const d=await(await fetch('/api/tabla/'+t)).json();
+ const cols=d.columnas||[],filas=d.filas||[];
+ $('consulta-tabla').innerHTML='<h3>'+t+'</h3><div style="overflow:auto"><table border="1" cellspacing="0" cellpadding="4"><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>'+
+ filas.slice(0,200).map(r=>'<tr>'+r.map(v=>'<td>'+(v??'')+'</td>').join('')+'</tr>').join('')+'</table></div><p>'+filas.length+' filas</p>'}
+function subirPdf(){const f=$('doc-pdf').files[0];if(!f){toast('Elige primero el PDF');return}
+ const rd=new FileReader();rd.onload=()=>post('/api/proveedor-documento',{proveedor_id:+val('doc-proveedor'),nombre_archivo:f.name,contenido_base64:String(rd.result).split(',')[1]},'PDF de respaldo guardado','proveedores');
+ rd.readAsDataURL(f)}
+
 function verAlta(n){document.querySelectorAll('.alta-panel').forEach(x=>x.classList.add('oculto'));
  const el=$('alta-'+n);if(el)el.classList.remove('oculto')}
 function avisoAlta(msg){const a=$('alta-aviso');if(a)a.innerHTML='<p><b>✅ '+msg+'</b></p>'}
