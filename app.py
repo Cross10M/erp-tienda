@@ -111,7 +111,7 @@ def estado():
     con.close()
     return data
 
-def registrar_venta(items, forma, pin_gerente=None):
+def registrar_venta(items, forma, pin_gerente=None, recibido_centavos=0):
     if not items:
         raise ValueError("La cuenta está vacía")
     if forma == "credito":
@@ -155,8 +155,13 @@ def registrar_venta(items, forma, pin_gerente=None):
                            (uuid,negocio_id,producto_id,almacen_id,tipo,cantidad,costo_unitario_centavos,referencia_tipo,referencia_id,usuario_id,motivo)
                            VALUES (?,?,?,?, 'venta', ?, ?, 'venta', ?, 2, 'Venta en mostrador')""",
                         (str(uuid.uuid4()), NEGOCIO, p["id"], 1, -cant, p["costo_centavos"], venta_id))
-        con.execute("INSERT INTO pagos (uuid,negocio_id,venta_id,forma,monto_centavos) VALUES (?,?,?,?,?)",
-                    (str(uuid.uuid4()), NEGOCIO, venta_id, forma, total))
+        cols=[r[1] for r in con.execute("PRAGMA table_info(pagos)")]
+        if "recibido_centavos" not in cols:
+            con.execute("ALTER TABLE pagos ADD COLUMN recibido_centavos INTEGER DEFAULT 0")
+            con.execute("ALTER TABLE pagos ADD COLUMN cambio_centavos INTEGER DEFAULT 0")
+        con.execute("INSERT INTO pagos (uuid,negocio_id,venta_id,forma,monto_centavos,recibido_centavos,cambio_centavos) VALUES (?,?,?,?,?,?,?)",
+                    (str(uuid.uuid4()), NEGOCIO, venta_id, forma, total, int(recibido_centavos or 0),
+                     max(int(recibido_centavos or 0)-total,0)))
         if forma == "credito" and cliente_id:
             con.execute("""INSERT INTO cuentas_por_cobrar (uuid,negocio_id,cliente_id,venta_id,monto_centavos,saldo_centavos,fecha_vencimiento)
                            VALUES (?,?,?,?,?,?,date('now','+7 days'))""",
@@ -746,13 +751,14 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
    <p class="total">Precio total: <span id="total">$0</span></p>
    <h3>Tipo de cobro</h3>
    <div class="acciones">
-    <button class="grande" id="btn-efectivo" disabled onclick="cobrarEfectivo()">Cobrar en efectivo</button>
    <label>Efectivo recibido $ (opcional)<input id="efectivo-recibido" type="number" min="0" step="0.5" placeholder="Ej. 100"></label>
-   <div id="cambio-guia"></div>
+    <button class="grande" id="btn-efectivo" disabled onclick="cobrarEfectivo()">Cobrar en efectivo</button>
     <button class="grande sec" disabled title="Pospuesta por ahora">Tarjeta (próximamente)</button>
    </div>
    <div id="gracias" style="display:none;text-align:center;padding:18px">
-     <h2>¡Gracias por su compra!</h2><p id="gracias-folio"></p><div id="gracias-cambio"></div></div>
+     <div id="gracias-cambio"></div><h2>¡Gracias por su compra!</h2><p id="gracias-folio"></p>
+     <button class="grande" onclick="continuarVenta()">Continuar</button>
+     <p><small>Enter o cualquier tecla para continuar</small></p></div>
   </div></div></div></section>
  <section id="pantalla-factura" class="oculto"><button class="volver" onclick="ir('ventas')">◀ Volver a Ventas</button>
   <div class="panel"><h2>Venta con factura</h2><p>Usa la cuenta actual del punto de venta y captura los datos fiscales. La factura queda pendiente de timbrar con tu PAC.</p>
@@ -1003,15 +1009,15 @@ async function cobrarEfectivo(){const items=Object.entries(cuenta).map(([id,c])=
  if(!items.length){toast('La cuenta está vacía');return}
  const recibido=parseFloat(val('efectivo-recibido'))||0;
  const r=await fetch('/api/venta',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({items,forma:'efectivo'})});
+  body:JSON.stringify({items,forma:'efectivo',recibido_centavos:Math.round(recibido*100)})});
  const d=await r.json();if(!r.ok){toast(d.error);return}
  cuenta={};pintarCuenta();
  const cambio=recibido-(d.total_centavos/100);
  $('gracias').style.display='block';
  $('gracias-folio').textContent='Folio '+d.folio+' · Total '+pesos(d.total_centavos);
- $('gracias-cambio').innerHTML=recibido?('<h3>Cambio a devolver: '+pesos(Math.round(Math.max(cambio,0)*100))+'</h3><p>Recibido '+pesos(Math.round(recibido*100))+'</p>'):'';
+ $('gracias-cambio').innerHTML=recibido?('<h2>Cambio a devolver: '+pesos(Math.round(Math.max(cambio,0)*100))+'</h2>'):'';
  $('efectivo-recibido').value='';$('buscar').value='';$('entrada-cantidad').value=1;pintarProductos();$('buscar').focus();
- setTimeout(()=>{$('gracias').style.display='none'},6000)}
+ clearTimeout(window._graciasTimer);window._graciasTimer=setTimeout(continuarVenta,10000)}
 function agregar(id){cuenta[id]=(cuenta[id]||0)+1;pintarCuenta()}
 async function cobrar(forma){const items=Object.entries(cuenta).map(([id,c])=>({producto_id:+id,cantidad:c}));
  const r=await fetch('/api/venta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,forma,pin_gerente:val('pin-fiado')})});
@@ -1028,7 +1034,7 @@ function pintarProductos(){const q=$('buscar').value.trim();
    `<p>${x.sku} · ${x.nombre} · ${pesos(x.precio_centavos)}
     <button class="grande chico" onclick="agregarConCantidad(${x.id})">Agregar</button></p>`:
    `<p>${x.codigo} · ${x.nombre}${x.marca?' · '+x.marca:''}${x.presentacion?' · '+x.presentacion:''}
-    <button class="grande chico" onclick="altaRapidaCatalogo('${x.codigo}','${(x.nombre||'').replace(/'/g,'')}')">Dar de alta y agregar</button></p>`).join('')
+    <small>(catálogo: dar de alta en Productos antes de vender)</small></p>`).join('')
   :'<p>Sin sugerencias. Revisa la captura o da de alta el producto.</p>'},180)}
 async function escanear(){const q=$('buscar').value.trim();if(!q)return;
  const cant=cantidadValida();if(cant===null)return;
@@ -1154,6 +1160,8 @@ async function altaRapidaCatalogo(codigo,nombre){
  const d=await post('/api/producto',{nombre,precio:+precio,costo:+costo,codigo_barras:codigo,existencia:0});
  if(d&&!d.error){toast('Alta registrada '+d.folio);await cargar();
   const p=E.productos.find(x=>x.sku===d.folio);if(p)agregarConCantidad(p.id)}}
+function continuarVenta(){clearTimeout(window._graciasTimer);$('gracias').style.display='none';$('buscar').focus()}
+document.addEventListener('keydown',e=>{if($('gracias')&&$('gracias').style.display==='block')continuarVenta()});
 function cielo(){const h=new Date().getHours()+new Date().getMinutes()/60;
  const stops=[[0,'#0b1026','#1b2a4a','Madrugada en el valle'],[6,'#f7b267','#f4845f','Amanecer en el valle'],
  [9,'#7ec8f7','#dff5ff','Mañana en el valle'],[16,'#5db9f5','#cdeffd','Tarde en el valle'],
@@ -1206,7 +1214,7 @@ class H(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n) or b"{}")
             path = urlparse(self.path).path
             if path == "/api/venta":
-                self.send_json(registrar_venta(data.get("items", []), data.get("forma", "efectivo"), data.get("pin_gerente")))
+                self.send_json(registrar_venta(data.get("items", []), data.get("forma", "efectivo"), data.get("pin_gerente"), data.get("recibido_centavos",0)))
             elif path == "/api/abono":
                 self.send_json(registrar_abono(data["cuenta_id"], data["monto_centavos"]))
             elif path == "/api/producto":
