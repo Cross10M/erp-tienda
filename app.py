@@ -733,33 +733,46 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
   <button class="grande sec chico" onclick="ir('catalogo')">Catálogo de códigos</button></div></div>
   <div class="panel" id="error" style="display:none;background:#fee2e2;border-color:#b91c1c"></div></section>
  <section id="pantalla-ventas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
-  <div class="panel"><h2>Entrada de productos — Punto de venta</h2>
-  <div class="pos"><div>
-   <div style="display:flex;gap:8px;align-items:end">
-    <label style="flex:0 0 auto">Cantidad
-     <input id="entrada-cantidad" type="number" min="0.01" step="0.01" value="1" maxlength="6"
-      style="width:7ch;text-align:center"></label>
-    <label style="flex:1">Código de barras o NP de la tienda
-     <input id="buscar" placeholder="Escanea o escribe el código y presiona Enter" autofocus
-      oninput="pintarProductos()" onkeydown="if(event.key==='Enter'){event.preventDefault();escanear()}"></label>
+  <div class="panel"><h2 style="display:inline">Entrada de productos — Punto de venta</h2>
+  <button class="grande sec" style="margin-left:16px" onclick="abrirCotizar()">Cotizar</button>
+  <div class="pos">
+   <div style="border:2px dashed #8a6d4b;border-radius:10px;padding:14px;background:#fffdf4;min-height:420px">
+    <h3 style="text-align:center;margin:0">Cuenta</h3>
+    <p style="text-align:center;margin:2px 0 10px">--------------------------------</p>
+    <div id="cuenta" style="font-family:ui-monospace,monospace"></div>
+    <p style="text-align:center">--------------------------------</p>
+    <p>Suma de productos: <b id="suma-productos">0</b></p>
+    <p class="total">Precio total: <span id="total">$0</span></p>
    </div>
-   
-   <div id="productos"></div>
-  </div><div>
-   <h3>Lo que se lleva el cliente</h3><div id="cuenta"></div>
-   <p>Suma de productos: <b id="suma-productos">0</b></p>
-   <p class="total">Precio total: <span id="total">$0</span></p>
-   <h3>Tipo de cobro</h3>
-   <div class="acciones">
-   <label>Efectivo recibido $ (opcional)<input id="efectivo-recibido" type="number" min="0" step="0.5" placeholder="Ej. 100"></label>
+   <div>
+    <h3>Sugerencias</h3><div id="productos" style="min-height:300px"></div>
+    <h3>Tipo de cobro</h3><div class="acciones">
+    <label>Efectivo recibido $ (opcional)<input id="efectivo-recibido" type="number" min="0" step="0.5" placeholder="Ej. 100"></label>
     <button class="grande" id="btn-efectivo" disabled onclick="cobrarEfectivo()">Cobrar en efectivo</button>
-    <button class="grande sec" disabled title="Pospuesta por ahora">Tarjeta (próximamente)</button>
-   </div>
-   <div id="gracias" style="display:none;text-align:center;padding:18px">
+    <button class="grande sec" disabled title="Pospuesta por ahora">Tarjeta (próximamente)</button></div>
+    <div id="gracias" style="display:none;text-align:center;padding:18px">
      <div id="gracias-cambio"></div><h2>¡Gracias por su compra!</h2><p id="gracias-folio"></p>
      <button class="grande" onclick="continuarVenta()">Continuar</button>
      <p><small>Enter o cualquier tecla para continuar</small></p></div>
-  </div></div></div></section>
+   </div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:end;margin-top:12px;max-width:62%">
+    <label style="flex:0 0 auto">Cantidad
+     <input id="entrada-cantidad" type="number" min="0.01" step="0.01" value="1" maxlength="6" style="width:7ch;text-align:center"></label>
+    <label style="flex:1">Código de barras o NP de la tienda
+     <input id="buscar" placeholder="Escanea o escribe el código y presiona Enter" autofocus
+      oninput="pintarProductos()" onkeydown="if(event.key==='Enter'){event.preventDefault();escanear()}"></label>
+  </div></div>
+  <div id="cotizar-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50">
+   <div class="panel" style="max-width:420px;margin:10vh auto">
+    <h3>Cotizar producto</h3>
+    <label>Código de barras o nombre<input id="cotizar-q" placeholder="Escanea o escribe y presiona Enter"
+     onkeydown="if(event.key==='Enter'){event.preventDefault();cotizar()}"></label>
+    <div id="cotizar-resultado" style="min-height:60px;margin:12px 0"></div>
+    <div class="row"><button class="grande" onclick="cotizar()">Cotizar</button>
+    <button class="grande sec" onclick="cotizarOtraVez()">Cotizar nuevamente</button>
+    <button class="grande sec" onclick="cerrarCotizar()">Continuar</button></div>
+   </div></div></section>
  <section id="pantalla-factura" class="oculto"><button class="volver" onclick="ir('ventas')">◀ Volver a Ventas</button>
   <div class="panel"><h2>Venta con factura</h2><p>Usa la cuenta actual del punto de venta y captura los datos fiscales. La factura queda pendiente de timbrar con tu PAC.</p>
   <div class="form">
@@ -867,10 +880,10 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
   <button class="grande sec" onclick="ir('metricas')">Métricas</button></div></div></section>
  <section id="pantalla-altas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2>Altas</h2><p>Elige qué dar de alta. El folio se genera solo: CLI, PROV, NP y LOC consecutivos.</p>
-  <div class="row"><button class="grande" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px" onclick="verAlta('cliente')"><span style="font-size:40px;line-height:1">👤</span><span>Cliente</span></button>
-  <button class="grande" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px" onclick="verAlta('proveedor')"><span style="font-size:40px;line-height:1">🚚</span><span>Proveedor</span></button>
-  <button class="grande" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px" onclick="verAlta('producto')"><span style="font-size:40px;line-height:1">📦</span><span>Producto</span></button>
-  <button class="grande" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px" onclick="verAlta('localidad')"><span style="font-size:40px;line-height:1">🏬</span><span>Localidad de almacén</span></button></div>
+  <div class="row"><button class="grande" onclick="verAlta(\'cliente\')">Cliente</button>
+  <button class="grande" onclick="verAlta(\'proveedor\')">Proveedor</button>
+  <button class="grande" onclick="verAlta(\'producto\')">Producto</button>
+  <button class="grande" onclick="verAlta(\'localidad\')">Localidad de almacén</button></div>
   <div id="alta-aviso"></div>
   <div class="alta-panel oculto" id="alta-cliente"><h3>Cliente</h3><div class="form">
   <label>Nombre*<input id="a-cli-nombre"></label><label>Teléfono<input id="a-cli-tel"></label>
@@ -1162,6 +1175,16 @@ async function altaRapidaCatalogo(codigo,nombre){
   const p=E.productos.find(x=>x.sku===d.folio);if(p)agregarConCantidad(p.id)}}
 function continuarVenta(){clearTimeout(window._graciasTimer);$('gracias').style.display='none';$('buscar').focus()}
 document.addEventListener('keydown',e=>{if($('gracias')&&$('gracias').style.display==='block')continuarVenta()});
+function abrirCotizar(){$('cotizar-modal').style.display='block';$('cotizar-q').value='';
+ $('cotizar-resultado').innerHTML='';$('cotizar-q').focus()}
+function cerrarCotizar(){$('cotizar-modal').style.display='none';$('buscar').focus()}
+function cotizarOtraVez(){$('cotizar-q').value='';$('cotizar-resultado').innerHTML='';$('cotizar-q').focus()}
+async function cotizar(){const q=$('cotizar-q').value.trim();if(!q)return;
+ const r=await(await fetch('/api/buscar?q='+encodeURIComponent(q))).json();
+ $('cotizar-resultado').innerHTML=r.length?r.map(x=>x.tipo==='tienda'?
+  '<p><b>'+x.nombre+'</b> · '+pesos(x.precio_centavos)+'</p>':
+  '<p><b>'+x.nombre+'</b>'+(x.marca?' · '+x.marca:'')+'<br><small>En catálogo, aún sin precio en tu tienda</small></p>').join('')
+ :'<p>Sin resultados para esa búsqueda.</p>'}
 function cielo(){const h=new Date().getHours()+new Date().getMinutes()/60;
  const stops=[[0,'#0b1026','#1b2a4a','Madrugada en el valle'],[6,'#f7b267','#f4845f','Amanecer en el valle'],
  [9,'#7ec8f7','#dff5ff','Mañana en el valle'],[16,'#5db9f5','#cdeffd','Tarde en el valle'],
