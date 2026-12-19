@@ -715,23 +715,20 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
 <main><button id="btn-inicio" class="volver" style="position:fixed;right:16px;bottom:16px;z-index:50" onclick="ir('menu')">⌂ Menú principal</button>
  <section id="pantalla-menu"><div class="menu">
-   <button class="tile" onclick="ir('ventas')">Ventas</button>
-   <button class="tile" onclick="ir('proveedores')">Proveedores</button>
-   <button class="tile" onclick="ir('inventario')">Productos</button>
-   <button class="tile" onclick="ir('almacen')">Almacén / Inventario</button>
-   <button class="tile" onclick="ir('cuentas')">Cuentas por pagar y cobrar</button>
-   <button class="tile" onclick="ir('altas')">Altas</button>
-   <button class="tile" onclick="ir('explorador')">Explorador de tablas</button>
+   <button class="tile" onclick="ir('ventas')">1 · Vender</button>
+   <button class="tile" onclick="ir('consultar')">2 · Consultar</button>
+   <button class="tile" onclick="ir('altas')">3 · Altas</button>
   </div>
-  <div class="panel"><h2>Hoy en tu tienda</h2><div id="resumen-hoy"></div>
-  <div class="acciones"><button class="grande sec chico" onclick="ir('metricas')">Ver métricas</button>
-  <button class="grande sec chico" onclick="ir('pedidos')">Pedidos</button>
-  <button class="grande sec chico" onclick="ir('clientes')">Clientes</button>
-  <button class="grande sec chico" onclick="ir('caja')">Caja</button>
-  <button class="grande sec chico" onclick="ir('configuraciones')">Configuraciones</button>
-  <button class="grande sec chico" onclick="ir('explorador')">Explorador de tablas</button>
-  <button class="grande sec chico" onclick="ir('catalogo')">Catálogo de códigos</button></div></div>
+  <div class="panel"><h2>Hoy en tu tienda</h2><div id="resumen-hoy"></div></div>
   <div class="panel" id="error" style="display:none;background:#fee2e2;border-color:#b91c1c"></div></section>
+ <section id="pantalla-consultar" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+  <div class="panel"><h2>Consultar</h2>
+  <div class="acciones">
+   <button class="grande sec" onclick="consultarTab('inventario')">Inventario y qué pedir</button>
+   <button class="grande sec" onclick="consultarTab('pagos')">Pagos a proveedores</button>
+   <button class="grande sec" onclick="consultarTab('estadisticas')">Estadísticas de venta</button>
+   <button class="grande sec" onclick="consultarTab('caducidad')">Caducidad</button>
+  </div><div id="consultar-contenido" style="margin-top:14px"></div></div></section>
  <section id="pantalla-ventas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2 style="display:inline">Entrada de productos — Punto de venta</h2>
   <button class="grande sec" style="margin-left:16px" onclick="abrirCotizar()">Cotizar</button>
@@ -1199,6 +1196,21 @@ for(let i=0;i<5;i++){const n=document.createElement('div');n.className='nube';
 const fl=$('flores');let fh='';for(let x=30;x<1200;x+=55){const lili=(x/55)%2<1;
  fh+=`<g><rect x="${x}" y="292" width="4" height="34" fill="#2e7d32"/><circle cx="${x+2}" cy="288" r="10" fill="${lili?'#f49ac1':'#ffd93b'}"/><circle cx="${x+2}" cy="288" r="4" fill="${lili?'#fff':'#f59e0b'}"/></g>`}
 fl.innerHTML=fh;cielo();setInterval(cielo,30000);cargar();
+
+function consultarTab(tab){
+ const E=window.ESTADO||{};let h='';
+ if(tab==='inventario'){
+  const bajos=(E.productos||[]).filter(p=>(p.existencia??p.stock??0)<=5);
+  h='<h3>Inventario y qué pedir</h3>'+(bajos.length?bajos.map(p=>'<p><b>PEDIR</b> · '+(p.nombre||p.sku)+' — existencia '+(p.existencia??p.stock??0)+'</p>').join(''):'<p>Sin productos bajo mínimo. Todo OK.</p>');
+ }else if(tab==='pagos'){
+  h='<h3>Pagos a proveedores</h3><p>Vencidos y por vencer se calculan desde órdenes de compra y días de crédito del proveedor.</p>'+((E.cuentas_pagar||[]).map(c=>'<p>'+JSON.stringify(c)+'</p>').join('')||'<p>Sin pagos pendientes registrados.</p>');
+ }else if(tab==='estadisticas'){
+  h='<h3>Estadísticas de venta</h3><div>'+(document.getElementById('resumen-hoy')?.innerHTML||'Sin ventas hoy todavía.')+'</div>';
+ }else{
+  h='<h3>Caducidad</h3><p>Regla: 3 días 10% · 2 días 20% · 1 día 30% · caducado a baja/merma. Se aplica por lote con fecha inicial y fecha de caducidad.</p>';
+ }
+ document.getElementById('consultar-contenido').innerHTML=h;
+}
 </script></body></html>"""
 
 class H(BaseHTTPRequestHandler):
