@@ -23,6 +23,16 @@ def db():
 ESQUEMA_EMBEBIDO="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"
 
 def asegurar_base():
+    _con=db()
+    for _t in ("productos","clientes","proveedores","catalogo_codigos"):
+        try:
+            _cols=[r[1] for r in _con.execute(f"PRAGMA table_info({_t})")]
+            if _cols and "activo" not in _cols:
+                _con.execute(f"ALTER TABLE {_t} ADD COLUMN activo INTEGER NOT NULL DEFAULT 1")
+            if _t=="catalogo_codigos" and _cols:
+                _con.execute("UPDATE catalogo_codigos SET activo=0 WHERE activo IS NULL")
+        except Exception: pass
+    _con.commit();_con.close()  # estatus_catalogo
     """Crea/completa la base si falta o es de una versión anterior.
     Así nunca queda la pantalla en blanco por una tabla faltante."""
     con = db()
@@ -51,7 +61,81 @@ def asegurar_base():
         if os.path.exists(ruta):
             try: con.executescript(open(ruta, encoding="utf-8").read())
             except sqlite3.Error: pass
+    # Rebanada 1 v1.1: columnas/tablas validadas en simulacion v7 (idempotente)
+    def _col(tabla, col, tipo):
+        if col not in [r[1] for r in con.execute(f"PRAGMA table_info({tabla})")]:
+            con.execute(f"ALTER TABLE {tabla} ADD COLUMN {col} {tipo}")
+    _col("proveedores","dias_surte","TEXT"); _col("proveedores","frecuencia_surtido","TEXT")
+    _col("producto_proveedores","vigencia_dias","INTEGER")
+    _col("venta_detalle","descuento_pct","REAL DEFAULT 0")
+    _col("venta_detalle","descuento_motivo","TEXT")
+    _col("venta_detalle","precio_lista_centavos","INTEGER")
+    _col("pagos","recibido_centavos","INTEGER DEFAULT 0")
+    _col("pagos","cambio_centavos","INTEGER DEFAULT 0")
+    con.execute('''CREATE TABLE IF NOT EXISTS promociones(
+      id INTEGER PRIMARY KEY, uuid TEXT, negocio_id INTEGER, nombre TEXT,
+      descuento_pct REAL, fecha_inicio TEXT, fecha_fin TEXT, activo INTEGER DEFAULT 1)''')
+    con.execute('''CREATE TABLE IF NOT EXISTS caja_movimientos(
+      id INTEGER PRIMARY KEY, uuid TEXT, negocio_id INTEGER, tipo TEXT,
+      entrada_centavos INTEGER DEFAULT 0, salida_centavos INTEGER DEFAULT 0,
+      referencia_tipo TEXT, referencia_id INTEGER, creado_en TEXT DEFAULT (datetime('now','localtime')))''')
     con.commit(); con.close()
+
+
+def _consultar(con, q):
+    inv=[]
+    for r in q('''SELECT p.id,p.sku,p.nombre,p.precio_centavos,
+        COALESCE(SUM(i.cantidad),0) existencia,
+        (SELECT COALESCE(SUM(d.cantidad),0)/30.0 FROM venta_detalle d JOIN ventas v ON v.id=d.venta_id
+          WHERE d.producto_id=p.id AND v.estado='completada' AND v.creado_en>=date('now','-30 days')) demanda_diaria,
+        (SELECT pr.nombre FROM producto_proveedores pp JOIN proveedores pr ON pr.id=pp.proveedor_id
+          WHERE pp.producto_id=p.id AND pp.activo=1 ORDER BY pp.es_principal DESC LIMIT 1) proveedor,
+        (SELECT pr.dias_surte FROM producto_proveedores pp JOIN proveedores pr ON pr.id=pp.proveedor_id
+          WHERE pp.producto_id=p.id AND pp.activo=1 ORDER BY pp.es_principal DESC LIMIT 1) dias_surte,
+        (SELECT pp.lead_time_dias FROM producto_proveedores pp
+          WHERE pp.producto_id=p.id AND pp.activo=1 ORDER BY pp.es_principal DESC LIMIT 1) lead_time_dias
+        FROM productos p LEFT JOIN inventario i ON i.producto_id=p.id
+        WHERE p.negocio_id=? AND p.activo=1 GROUP BY p.id ORDER BY p.nombre''',(NEGOCIO,)):
+        dem=r["demanda_diaria"] or 0; lead=r["lead_time_dias"] or 3
+        punto=round(dem*lead,2) if dem>0 else None
+        estado="SIN DATOS" if punto is None else ("PEDIR" if r["existencia"]<=punto else "OK")
+        r.update(punto_reorden=punto, estado_reorden=estado,
+                 cantidad_sugerida=(max(int(punto+dem*7-r["existencia"]+0.999),0) if estado=="PEDIR" else 0))
+        inv.append(r)
+    pagos=[]
+    for r in q('''SELECT cp.saldo_centavos,cp.fecha_vencimiento,pr.nombre proveedor,pr.dias_credito,
+        c.folio AS oc_folio, CAST(julianday(cp.fecha_vencimiento)-julianday(date('now','localtime')) AS INTEGER) dias_para_vencer
+        FROM cuentas_por_pagar cp JOIN proveedores pr ON pr.id=cp.proveedor_id
+        LEFT JOIN compras c ON c.id=cp.compra_id
+        WHERE cp.negocio_id=? AND cp.saldo_centavos>0 ORDER BY cp.fecha_vencimiento''',(NEGOCIO,)):
+        d=r["dias_para_vencer"]
+        r["estatus"]="VENCIDO" if d is not None and d<0 else ("POR VENCER" if d is not None and d<=3 else "PENDIENTE")
+        pagos.append(r)
+    est=q('''SELECT
+      (SELECT COUNT(*) FROM ventas WHERE negocio_id=? AND estado='completada' AND date(creado_en,'localtime')=date('now','localtime')) tickets_hoy,
+      (SELECT COALESCE(SUM(total_centavos),0) FROM ventas WHERE negocio_id=? AND estado='completada' AND date(creado_en,'localtime')=date('now','localtime')) venta_hoy_centavos,
+      (SELECT COALESCE(SUM(descuento_centavos),0) FROM ventas WHERE negocio_id=? AND estado='completada' AND date(creado_en,'localtime')=date('now','localtime')) descuentos_hoy_centavos,
+      (SELECT COALESCE(SUM(total_centavos),0) FROM ventas WHERE negocio_id=? AND estado='completada' AND creado_en>=date('now','-7 days')) venta_semana_centavos,
+      (SELECT COUNT(*) FROM ventas WHERE negocio_id=? AND estado='completada') tickets_total,
+      (SELECT COUNT(*) FROM ventas WHERE negocio_id=? AND estado='completada' AND cliente_id IS NULL) tickets_generico
+      ''',(NEGOCIO,)*6)[0]
+    est["ticket_promedio_centavos"]=int(est["venta_hoy_centavos"]/est["tickets_hoy"]) if est["tickets_hoy"] else 0
+    est["pct_cliente_generico"]=round(100.0*est["tickets_generico"]/est["tickets_total"],1) if est["tickets_total"] else None
+    est["top_margen"]=q("SELECT nombre,unidades_vendidas,margen_pesos FROM v_margen_producto ORDER BY margen_pesos DESC LIMIT 10")
+    cad=[]
+    for r in q('''SELECT p.sku,p.nombre,i.lote,i.caducidad,i.cantidad,
+        CAST(julianday(i.caducidad)-julianday(date('now','localtime')) AS INTEGER) dias_restantes
+        FROM inventario i JOIN productos p ON p.id=i.producto_id
+        WHERE i.caducidad IS NOT NULL AND i.cantidad>0 ORDER BY i.caducidad'''):
+        d=r["dias_restantes"]
+        r["descuento_pct"]=30 if d==1 else 20 if d==2 else 10 if d==3 else 0
+        r["estatus"]="CADUCADO - BAJA/MERMA" if d is not None and d<0 else ("POR CADUCAR" if d is not None and d<=3 else "VIGENTE")
+        cad.append(r)
+    caja=q('''SELECT COALESCE(SUM(entrada_centavos),0) entradas_centavos,
+        COALESCE(SUM(salida_centavos),0) salidas_centavos,
+        COALESCE(SUM(entrada_centavos-salida_centavos),0) saldo_movimientos_centavos
+        FROM caja_movimientos WHERE negocio_id=?''',(NEGOCIO,))[0]
+    return {"inventario":inv,"pagos":pagos,"estadisticas":est,"caducidad":cad,"caja":caja}
 
 
 def estado():
@@ -106,7 +190,8 @@ def estado():
         "corte_abierto": (q("SELECT * FROM cortes_caja WHERE negocio_id=? AND estado='abierto' ORDER BY id DESC LIMIT 1",(NEGOCIO,)) or [None])[0],
         "metadata_tablas": metadata_tablas(),
         "tablas": q("""SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"""),
-        "proveedores": q("SELECT id, folio, nombre, telefono, lead_time_dias, dias_credito FROM proveedores WHERE negocio_id=? AND activo=1", (NEGOCIO,)),
+        "proveedores": q("SELECT id, folio, nombre, telefono, dias_surte, frecuencia_surtido, dias_credito FROM proveedores WHERE negocio_id=? AND activo=1", (NEGOCIO,)),
+        "consultar": _consultar(con, q),
     }
     con.close()
     return data
@@ -123,7 +208,7 @@ def registrar_venta(items, forma, pin_gerente=None, recibido_centavos=0):
     try:
         con.execute("BEGIN")
         folio = con.execute("SELECT COALESCE(MAX(folio),0)+1 FROM ventas WHERE negocio_id=?", (NEGOCIO,)).fetchone()[0]
-        total = 0
+        total = 0; subtotal_lista = 0; descuento_total = 0
         lineas = []
         for it in items:
             p = con.execute("SELECT id,nombre,precio_centavos,costo_centavos FROM productos WHERE id=? AND negocio_id=? AND activo=1",
@@ -136,21 +221,36 @@ def registrar_venta(items, forma, pin_gerente=None, recibido_centavos=0):
             exist = con.execute("SELECT COALESCE(SUM(cantidad),0) FROM inventario WHERE producto_id=?", (p["id"],)).fetchone()[0]
             if exist < cant:
                 raise ValueError(f"No hay suficiente {p['nombre']}: quedan {exist:g}")
-            total += int(round(cant * p["precio_centavos"]))
-            lineas.append((p, cant))
+            # Descuento por caducidad (regla Miguel): 3 dias 10%, 2 dias 20%, 1 dia 30%
+            lote = con.execute('''SELECT caducidad, CAST(julianday(caducidad)-julianday(date('now','localtime')) AS INTEGER)
+                FROM inventario WHERE producto_id=? AND cantidad>0 AND caducidad IS NOT NULL
+                ORDER BY caducidad LIMIT 1''', (p["id"],)).fetchone()
+            pct = 0; motivo = None
+            if lote and lote[1] is not None and 1 <= lote[1] <= 3:
+                pct = {3:10, 2:20, 1:30}[lote[1]]; motivo = f"Por caducar en {lote[1]} dia(s)"
+            precio_final = int(round(p["precio_centavos"] * (100-pct)/100))
+            subtotal_lista += int(round(cant * p["precio_centavos"]))
+            total += int(round(cant * precio_final))
+            descuento_total += int(round(cant * (p["precio_centavos"]-precio_final)))
+            lineas.append((p, cant, precio_final, pct, motivo))
         cliente_id = None
         if forma == "credito":
             row = con.execute("SELECT id FROM clientes WHERE negocio_id=? AND activo=1 ORDER BY id LIMIT 1", (NEGOCIO,)).fetchone()
             cliente_id = row[0] if row else None
-        cur = con.execute("""INSERT INTO ventas (uuid,negocio_id,folio,cliente_id,usuario_id,subtotal_centavos,total_centavos)
-                             VALUES (?,?,?,?,?,?,?)""",
-                          (str(uuid.uuid4()), NEGOCIO, folio, cliente_id, 2, total, total))
+        cur = con.execute("""INSERT INTO ventas (uuid,negocio_id,folio,cliente_id,usuario_id,subtotal_centavos,descuento_centavos,total_centavos)
+                             VALUES (?,?,?,?,?,?,?,?)""",
+                          (str(uuid.uuid4()), NEGOCIO, folio, cliente_id, 2, subtotal_lista, descuento_total, total))
         venta_id = cur.lastrowid
-        for p, cant in lineas:
-            con.execute("INSERT INTO venta_detalle (venta_id,producto_id,cantidad,precio_unitario_centavos,costo_unitario_centavos) VALUES (?,?,?,?,?)",
-                        (venta_id, p["id"], cant, p["precio_centavos"], p["costo_centavos"]))
-            con.execute("UPDATE inventario SET cantidad=cantidad-? WHERE producto_id=? AND almacen_id=1 AND lote=''",
-                        (cant, p["id"]))
+        for p, cant, precio_final, pct, motivo in lineas:
+            con.execute("INSERT INTO venta_detalle (venta_id,producto_id,cantidad,precio_unitario_centavos,costo_unitario_centavos,descuento_pct,descuento_motivo,precio_lista_centavos) VALUES (?,?,?,?,?,?,?,?)",
+                        (venta_id, p["id"], cant, precio_final, p["costo_centavos"], pct, motivo, p["precio_centavos"]))
+            # FEFO: sale primero el lote que caduca antes
+            restante = cant
+            for inv in con.execute("SELECT rowid,cantidad FROM inventario WHERE producto_id=? AND cantidad>0 ORDER BY (caducidad IS NULL), caducidad", (p["id"],)).fetchall():
+                if restante <= 0: break
+                baja = min(restante, inv[1])
+                con.execute("UPDATE inventario SET cantidad=cantidad-? WHERE rowid=?", (baja, inv[0]))
+                restante -= baja
             con.execute("""INSERT INTO movimientos_inventario
                            (uuid,negocio_id,producto_id,almacen_id,tipo,cantidad,costo_unitario_centavos,referencia_tipo,referencia_id,usuario_id,motivo)
                            VALUES (?,?,?,?, 'venta', ?, ?, 'venta', ?, 2, 'Venta en mostrador')""",
@@ -159,15 +259,19 @@ def registrar_venta(items, forma, pin_gerente=None, recibido_centavos=0):
         if "recibido_centavos" not in cols:
             con.execute("ALTER TABLE pagos ADD COLUMN recibido_centavos INTEGER DEFAULT 0")
             con.execute("ALTER TABLE pagos ADD COLUMN cambio_centavos INTEGER DEFAULT 0")
+        recibido = int(recibido_centavos or 0); cambio = max(recibido-total,0)
         con.execute("INSERT INTO pagos (uuid,negocio_id,venta_id,forma,monto_centavos,recibido_centavos,cambio_centavos) VALUES (?,?,?,?,?,?,?)",
-                    (str(uuid.uuid4()), NEGOCIO, venta_id, forma, total, int(recibido_centavos or 0),
-                     max(int(recibido_centavos or 0)-total,0)))
+                    (str(uuid.uuid4()), NEGOCIO, venta_id, forma, total, recibido, cambio))
+        if forma == "efectivo":
+            con.execute('''INSERT INTO caja_movimientos (uuid,negocio_id,tipo,entrada_centavos,salida_centavos,referencia_tipo,referencia_id)
+                           VALUES (?,?, 'venta_efectivo', ?, ?, 'venta', ?)''',
+                        (str(uuid.uuid4()), NEGOCIO, recibido if recibido>0 else total, cambio, venta_id))
         if forma == "credito" and cliente_id:
             con.execute("""INSERT INTO cuentas_por_cobrar (uuid,negocio_id,cliente_id,venta_id,monto_centavos,saldo_centavos,fecha_vencimiento)
                            VALUES (?,?,?,?,?,?,date('now','+7 days'))""",
                         (str(uuid.uuid4()), NEGOCIO, cliente_id, venta_id, total, total))
         con.commit()
-        return {"folio": folio, "total_centavos": total}
+        return {"folio": folio, "total_centavos": total, "descuento_centavos": descuento_total}
     except Exception:
         con.rollback()
         raise
@@ -346,8 +450,8 @@ def alta_proveedor(d):
     nombre=(d.get("nombre") or "").strip()
     if not nombre: raise ValueError("Escribe el nombre del proveedor")
     con=db()
-    cur=con.execute("INSERT INTO proveedores (uuid,negocio_id,nombre,razon_comercial,contacto,telefono,email,rfc,domicilio_fiscal,domicilio_fisico,vendedor,pdf_fiscal_anexado,dias_credito,lead_time_dias) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        (str(uuid.uuid4()),NEGOCIO,nombre,d.get("razon_comercial"),d.get("contacto") or d.get("vendedor"),d.get("telefono"),d.get("email"),d.get("rfc"),d.get("domicilio_fiscal"),d.get("domicilio_fisico") or d.get("domicilio_fiscal"),d.get("vendedor"),1 if d.get("pdf_fiscal_anexado") else 0,int(d.get("dias_credito") or 0),float(d.get("lead_time_dias") or 3)))
+    cur=con.execute("INSERT INTO proveedores (uuid,negocio_id,nombre,razon_comercial,contacto,telefono,email,rfc,domicilio_fiscal,domicilio_fisico,vendedor,pdf_fiscal_anexado,dias_credito,dias_surte,frecuencia_surtido) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (str(uuid.uuid4()),NEGOCIO,nombre,d.get("razon_comercial"),d.get("contacto") or d.get("vendedor"),d.get("telefono"),d.get("email"),d.get("rfc"),d.get("domicilio_fiscal"),d.get("domicilio_fisico") or d.get("domicilio_fiscal"),d.get("vendedor"),1 if d.get("pdf_fiscal_anexado") else 0,int(d.get("dias_credito") or 0),d.get("dias_surte"),d.get("frecuencia_surtido")))
     folio=f"PROV-{1000+cur.lastrowid}"; con.execute("UPDATE proveedores SET folio=? WHERE id=?",(folio,cur.lastrowid))
     _audit(con,"proveedores",cur.lastrowid,"alta",nombre); con.commit(); con.close(); return {"id":cur.lastrowid,"folio":folio}
 
@@ -742,9 +846,9 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
     <p class="total">Precio total: <span id="total">$0</span></p>
    </div>
    <div>
-    <h3>Sugerencias</h3><div id="productos" style="min-height:300px"></div>
+    <h3>Sugerencias</h3><div id="productos" style="height:300px;overflow-y:auto;border:1px solid #d8c9a3;border-radius:10px;padding:8px"></div>
     <h3>Tipo de cobro</h3><div class="acciones">
-    <label>Efectivo recibido $ (opcional)<input id="efectivo-recibido" type="number" min="0" step="0.5" placeholder="Ej. 100"></label>
+    <label>Efectivo recibido $ (obligatorio para cobrar)<input id="efectivo-recibido" oninput="validarCobro()" type="number" min="0" step="0.5" placeholder="Ej. 100"></label>
     <button class="grande" id="btn-efectivo" disabled onclick="cobrarEfectivo()">Cobrar en efectivo</button>
     <button class="grande sec" disabled title="Pospuesta por ahora">Tarjeta (próximamente)</button></div>
     <div id="gracias" style="display:none;text-align:center;padding:18px">
@@ -891,6 +995,8 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
   <label>Nombre / razón social*<input id="a-prov-nombre"></label><label>Contacto<input id="a-prov-contacto"></label>
   <label>Teléfono<input id="a-prov-tel"></label><label>Correo<input id="a-prov-email"></label>
   <label>RFC<input id="a-prov-rfc"></label><label>Días crédito<input id="a-prov-credito" type="number" value="0"></label>
+  <label>Días que surte (ej. LUN,MIE,VIE o JUE)<input id="a-prov-dias-surte" placeholder="LUN,MIE,VIE"></label>
+  <label>Frecuencia de surtido<select id="a-prov-frecuencia"><option value="semanal">Semanal</option><option value="catorcenal">Catorcenal</option></select></label>
   
   <button class="grande" onclick="altaProveedorTodo()">Alta proveedor</button></div></div>
   <div class="alta-panel oculto" id="alta-producto"><h3>Producto</h3><div class="form">
@@ -1009,15 +1115,21 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  if($('datos'))$('datos').innerHTML='<p><b>'+E.tablas.length+' tablas</b></p>'+E.tablas.map(t=>`<p>${t.name}</p>`).join('');
  pintarExplorador();pintarCuenta();}
 function pintarCuenta(){let t=0,n=0,html='';for(const[id,c]of Object.entries(cuenta)){const p=E.productos.find(x=>x.id==id);
- t+=c*p.precio_centavos;n+=c;html+=`<p>${c} × ${p.nombre} = ${pesos(c*p.precio_centavos)}
+ t+=c*p.precio_centavos;n+=c;html+=`<p><button class="grande chico" onclick="cambiarCant(${id},-1)">−</button> ${c} <button class="grande chico" onclick="cambiarCant(${id},1)">+</button> × ${p.nombre} = ${pesos(c*p.precio_centavos)}
  <button class="grande chico" onclick="quitar(${id})">Quitar</button></p>`}
  $('cuenta').innerHTML=html||'<p>Escanea el primer producto para empezar.</p>';
  $('total').textContent=pesos(t);if($('suma-productos'))$('suma-productos').textContent=n;
- const hay=Object.keys(cuenta).length>0;if($('btn-efectivo'))$('btn-efectivo').disabled=!hay}
+ validarCobro()}
 function quitar(id){delete cuenta[id];pintarCuenta()}
+function cambiarCant(id,d){cuenta[id]=(cuenta[id]||0)+d;if(cuenta[id]<=0)delete cuenta[id];pintarCuenta()}
+function validarCobro(){const t=Object.entries(cuenta).reduce((a,[id,c])=>{const p=E.productos.find(x=>x.id==id);return a+(p?c*p.precio_centavos:0)},0)/100;
+ const rec=parseFloat(val('efectivo-recibido'))||0;
+ if($('btn-efectivo'))$('btn-efectivo').disabled=!(Object.keys(cuenta).length&&rec>=t&&rec>0)}
 async function cobrarEfectivo(){const items=Object.entries(cuenta).map(([id,c])=>({producto_id:+id,cantidad:c}));
  if(!items.length){toast('La cuenta está vacía');return}
  const recibido=parseFloat(val('efectivo-recibido'))||0;
+ const totalCuenta=items.reduce((a,it)=>{const p=E.productos.find(x=>x.id==it.producto_id);return a+(p?it.cantidad*p.precio_centavos:0)},0)/100;
+ if(!recibido||recibido<totalCuenta){toast('Candado: ingresa cuánto dinero recibiste del cliente (mínimo '+pesos(Math.round(totalCuenta*100))+')');return}
  const r=await fetch('/api/venta',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({items,forma:'efectivo',recibido_centavos:Math.round(recibido*100)})});
  const d=await r.json();if(!r.ok){toast(d.error);return}
@@ -1044,7 +1156,7 @@ function pintarProductos(){const q=$('buscar').value.trim();
    `<p>${x.sku} · ${x.nombre} · ${pesos(x.precio_centavos)}
     <button class="grande chico" onclick="agregarConCantidad(${x.id})">Agregar</button></p>`:
    `<p>${x.codigo} · ${x.nombre}${x.marca?' · '+x.marca:''}${x.presentacion?' · '+x.presentacion:''}
-    <small>(catálogo: dar de alta en Productos antes de vender)</small></p>`).join('')
+    <small>(INACTIVO en tu tienda: dar de alta en Altas antes de vender)</small></p>`).join('')
   :'<p>Sin sugerencias. Revisa la captura o da de alta el producto.</p>'},180)}
 async function escanear(){const q=$('buscar').value.trim();if(!q)return;
  const cant=cantidadValida();if(cant===null)return;
@@ -1110,7 +1222,7 @@ let post=async function(ruta,datos,msg,pantalla){try{const r=await fetch(ruta,{m
  if(msg)toast(msg+(d.folio?' · Folio '+d.folio:''));
  await cargar();if(pantalla)ir(pantalla);return d}catch(e){toast('No se pudo conectar con el ERP. Revisa que siga abierto con py app.py');return{error:String(e)}}};
 function altaClienteTodo(){post('/api/cliente',{nombre:val('a-cli-nombre'),telefono:val('a-cli-tel'),email:val('a-cli-email'),rfc:val('a-cli-rfc'),limite_credito:val('a-cli-limite')},'Cliente guardado')}
-function altaProveedorTodo(){post('/api/proveedor',{nombre:val('a-prov-nombre'),contacto:val('a-prov-contacto'),telefono:val('a-prov-tel'),email:val('a-prov-email'),rfc:val('a-prov-rfc'),dias_credito:val('a-prov-credito')},'Proveedor guardado')}
+function altaProveedorTodo(){post('/api/proveedor',{nombre:val('a-prov-nombre'),contacto:val('a-prov-contacto'),telefono:val('a-prov-tel'),email:val('a-prov-email'),rfc:val('a-prov-rfc'),dias_credito:val('a-prov-credito'),dias_surte:val('a-prov-dias-surte'),frecuencia_surtido:val('a-prov-frecuencia')},'Proveedor guardado')}
 function altaProductoTodo(){post('/api/producto',{nombre:val('a-prod-nombre'),precio:val('a-prod-precio'),costo:val('a-prod-costo'),codigo_barras:val('a-prod-codigo'),existencia:val('a-prod-existencia')},'Producto guardado')}
 function altaAlmacenTodo(){post('/api/almacen',{nombre:val('a-loc-nombre')},'Localidad guardada')}
 function altaProducto(){post('/api/producto',{nombre:val('np-nombre'),concepto:val('np-concepto'),precio:val('np-precio'),costo:val('np-costo'),proveedor_id:val('np-proveedor')||null,lead_time_dias:val('np-lead'),codigo_barras:val('np-codigo'),existencia:val('np-existencia')},'Producto guardado','inventario')}
@@ -1197,17 +1309,34 @@ const fl=$('flores');let fh='';for(let x=30;x<1200;x+=55){const lili=(x/55)%2<1;
  fh+=`<g><rect x="${x}" y="292" width="4" height="34" fill="#2e7d32"/><circle cx="${x+2}" cy="288" r="10" fill="${lili?'#f49ac1':'#ffd93b'}"/><circle cx="${x+2}" cy="288" r="4" fill="${lili?'#fff':'#f59e0b'}"/></g>`}
 fl.innerHTML=fh;cielo();setInterval(cielo,30000);cargar();
 
+function esc(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function consultarTab(tab){
- const E=window.ESTADO||{};let h='';
+ const C=(E&&E.consultar)||{};let h='';
  if(tab==='inventario'){
-  const bajos=(E.productos||[]).filter(p=>(p.existencia??p.stock??0)<=5);
-  h='<h3>Inventario y qué pedir</h3>'+(bajos.length?bajos.map(p=>'<p><b>PEDIR</b> · '+(p.nombre||p.sku)+' — existencia '+(p.existencia??p.stock??0)+'</p>').join(''):'<p>Sin productos bajo mínimo. Todo OK.</p>');
+  const rows=(C.inventario||[]);
+  h='<h3>Inventario y qué pedir</h3><p>PEDIR = existencia en o bajo el punto de reorden (demanda diaria de 30 días x lead time del proveedor). SIN DATOS = aún no hay ventas para calcular demanda.</p>'
+   +'<table><tr><th>Producto</th><th>Existencia</th><th>Demanda/día</th><th>Punto reorden</th><th>Estado</th><th>Cantidad sugerida</th><th>Proveedor</th><th>Días que surte</th></tr>'
+   +rows.map(p=>`<tr><td>${esc(p.nombre)}</td><td>${p.existencia}</td><td>${(p.demanda_diaria||0).toFixed(2)}</td><td>${p.punto_reorden??'—'}</td><td><b>${esc(p.estado_reorden)}</b></td><td>${p.cantidad_sugerida||0}</td><td>${esc(p.proveedor||'Sin proveedor ligado')}</td><td>${esc(p.dias_surte||'—')}</td></tr>`).join('')+'</table>';
  }else if(tab==='pagos'){
-  h='<h3>Pagos a proveedores</h3><p>Vencidos y por vencer se calculan desde órdenes de compra y días de crédito del proveedor.</p>'+((E.cuentas_pagar||[]).map(c=>'<p>'+JSON.stringify(c)+'</p>').join('')||'<p>Sin pagos pendientes registrados.</p>');
+  const rows=(C.pagos||[]);
+  h='<h3>Pagos a proveedores</h3>'+(rows.length?'<table><tr><th>Prioridad</th><th>Proveedor</th><th>Orden</th><th>Saldo</th><th>Vence</th><th>Días para vencer</th></tr>'
+   +rows.map(c=>`<tr><td><b>${esc(c.estatus)}</b></td><td>${esc(c.proveedor)}</td><td>${c.oc_folio?('OC-'+c.oc_folio):'—'}</td><td>${pesos(c.saldo_centavos)}</td><td>${esc(c.fecha_vencimiento||'')}</td><td>${c.dias_para_vencer??'—'}</td></tr>`).join('')+'</table>'
+   :'<p>Sin pagos pendientes registrados.</p>');
  }else if(tab==='estadisticas'){
-  h='<h3>Estadísticas de venta</h3><div>'+(document.getElementById('resumen-hoy')?.innerHTML||'Sin ventas hoy todavía.')+'</div>';
+  const e=C.estadisticas||{};
+  h='<h3>Estadísticas de venta</h3><table>'
+   +`<tr><td>Ventas de hoy</td><td>${pesos(e.venta_hoy_centavos||0)} en ${e.tickets_hoy||0} tickets</td></tr>`
+   +`<tr><td>Ticket promedio hoy</td><td>${pesos(e.ticket_promedio_centavos||0)}</td></tr>`
+   +`<tr><td>Ventas últimos 7 días</td><td>${pesos(e.venta_semana_centavos||0)}</td></tr>`
+   +`<tr><td>Descuentos otorgados hoy</td><td>${pesos(e.descuentos_hoy_centavos||0)}</td></tr>`
+   +`<tr><td>Cliente genérico 001</td><td>${e.pct_cliente_generico==null?'Sin ventas todavía':e.pct_cliente_generico+'% de los tickets'}</td></tr></table>`
+   +((e.top_margen||[]).length?'<h4>Mayor margen</h4>'+e.top_margen.map(m=>`<p>${esc(m.nombre)}: ${m.unidades_vendidas} vendidos, margen $${Number(m.margen_pesos).toFixed(2)}</p>`).join(''):'<p>Aún no hay ventas para margen por producto.</p>');
  }else{
-  h='<h3>Caducidad</h3><p>Regla: 3 días 10% · 2 días 20% · 1 día 30% · caducado a baja/merma. Se aplica por lote con fecha inicial y fecha de caducidad.</p>';
+  const rows=(C.caducidad||[]);
+  h='<h3>Caducidad</h3><p>Regla: 3 días 10% · 2 días 20% · 1 día 30% · caducado a baja/merma, no se vende.</p>'
+   +(rows.length?'<table><tr><th>Producto</th><th>Lote</th><th>Caduca</th><th>Días restantes</th><th>Cantidad</th><th>Descuento</th><th>Estado</th></tr>'
+   +rows.map(r=>`<tr><td>${esc(r.nombre)}</td><td>${esc(r.lote||'—')}</td><td>${esc(r.caducidad)}</td><td>${r.dias_restantes}</td><td>${r.cantidad}</td><td>${r.descuento_pct}%</td><td><b>${esc(r.estatus)}</b></td></tr>`).join('')+'</table>'
+   :'<p>Sin lotes con fecha de caducidad registrados. Al recibir mercancía con caducidad aparecerán aquí.</p>');
  }
  document.getElementById('consultar-contenido').innerHTML=h;
 }
