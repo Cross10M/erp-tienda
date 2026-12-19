@@ -981,10 +981,10 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
   <button class="grande sec" onclick="ir('metricas')">Métricas</button></div></div></section>
  <section id="pantalla-altas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2>Altas</h2><p>Elige qué dar de alta. El folio se genera solo: CLI, PROV, NP y LOC consecutivos.</p>
-  <div class="row"><button class="grande" onclick="verAlta(\'cliente\')">Cliente</button>
-  <button class="grande" onclick="verAlta(\'proveedor\')">Proveedor</button>
-  <button class="grande" onclick="verAlta(\'producto\')">Producto</button>
-  <button class="grande" onclick="verAlta(\'localidad\')">Localidad de almacén</button></div>
+  <div class="row"><button class="grande" onclick="verAlta('cliente')">Cliente</button>
+  <button class="grande" onclick="verAlta('proveedor')">Proveedor</button>
+  <button class="grande" onclick="verAlta('producto')">Producto</button>
+  <button class="grande" onclick="verAlta('localidad')">Localidad de almacén</button></div>
   <div id="alta-aviso"></div>
   <div class="alta-panel oculto" id="alta-cliente"><h3>Cliente</h3><div class="form">
   <label>Nombre*<input id="a-cli-nombre"></label><label>Teléfono<input id="a-cli-tel"></label>
@@ -992,7 +992,9 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
   <label>Límite crédito $<input id="a-cli-limite" type="number" value="500"></label>
   <button class="grande" onclick="altaClienteTodo()">Alta cliente</button></div></div>
   <div class="alta-panel oculto" id="alta-proveedor"><h3>Proveedor</h3><div class="form">
-  <label>Nombre / razón social*<input id="a-prov-nombre"></label><label>Contacto<input id="a-prov-contacto"></label>
+  <label>Nombre / razón social*<input id="a-prov-nombre"></label>
+  <label>Tipo<select id="a-prov-tipo"><option>Distribuidor</option><option>Mayorista</option><option>Ruta fabricante</option><option>Productor local</option></select></label>
+  <label>Contacto<input id="a-prov-contacto"></label>
   <label>Teléfono<input id="a-prov-tel"></label><label>Correo<input id="a-prov-email"></label>
   <label>RFC<input id="a-prov-rfc"></label><label>Días crédito<input id="a-prov-credito" type="number" value="0"></label>
   <label>Días que surte (ej. LUN,MIE,VIE o JUE)<input id="a-prov-dias-surte" placeholder="LUN,MIE,VIE"></label>
@@ -1001,7 +1003,13 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
   <button class="grande" onclick="altaProveedorTodo()">Alta proveedor</button></div></div>
   <div class="alta-panel oculto" id="alta-producto"><h3>Producto</h3><div class="form">
   <label>Nombre*<input id="a-prod-nombre"></label><label>Precio $*<input id="a-prod-precio" type="number" step="0.5"></label>
-  <label>Costo $<input id="a-prod-costo" type="number" step="0.5"></label><label>Código de barras<input id="a-prod-codigo"></label>
+  <label>Costo $<input id="a-prod-costo" type="number" step="0.5"></label><label>Código de barras / NP<input id="a-prod-codigo"></label>
+  <label>Categoría<select id="a-prod-categoria"><option>DESPENSA</option><option>BEBIDAS</option><option>BOTANAS</option><option>PAN Y GALLETAS</option><option>LACTEOS</option><option>DULCES Y CHOCOLATE</option><option>LIMPIEZA</option><option>CUIDADO PERSONAL</option><option>HOGAR Y PAPEL</option><option>CARNES FRIAS</option></select></label>
+  <label>Marca<input id="a-prod-marca"></label>
+  <label>Unidad de medida<select id="a-prod-unidad"><option>PZA</option><option>KG</option><option>G</option><option>L</option><option>ML</option><option>PAQUETE</option><option>SOBRE</option><option>ROLLO</option></select></label>
+  <label>Presentación homologada (ej. 1.5 L, 500 G)<input id="a-prod-presentacion"></label>
+  <label>Vigencia días para vender<input id="a-prod-vigencia" type="number"></label>
+  <label>Proveedor principal<select id="a-prod-proveedor"></select></label>
   <label>Existencia inicial<input id="a-prod-existencia" type="number" value="0"></label>
   <button class="grande" onclick="altaProductoTodo()">Alta producto</button></div></div>
   <div class="alta-panel oculto" id="alta-localidad"><h3>Localidad de almacén</h3><div class="form">
@@ -1249,7 +1257,7 @@ function subirPdf(){const f=$('doc-pdf').files[0];if(!f){toast('Elige primero el
  const rd=new FileReader();rd.onload=()=>post('/api/proveedor-documento',{proveedor_id:+val('doc-proveedor'),nombre_archivo:f.name,contenido_base64:String(rd.result).split(',')[1]},'PDF de respaldo guardado','proveedores');
  rd.readAsDataURL(f)}
 
-function verAlta(n){document.querySelectorAll('.alta-panel').forEach(x=>x.classList.add('oculto'));
+function verAlta(n){const sel=$('a-prod-proveedor');if(sel&&E.proveedores)sel.innerHTML='<option value="">Sin proveedor por ahora</option>'+E.proveedores.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');document.querySelectorAll('.alta-panel').forEach(x=>x.classList.add('oculto'));
  const el=$('alta-'+n);if(el)el.classList.remove('oculto')}
 function avisoAlta(msg){const a=$('alta-aviso');if(a)a.innerHTML='<p><b>'+msg+'</b></p>'}
 let EXP={cols:[],filas:[],ocultas:new Set()};
