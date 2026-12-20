@@ -837,7 +837,8 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
    <button class="grande sec" onclick="consultarTab('pagos')">Pagos a proveedores</button>
    <button class="grande sec" onclick="consultarTab('estadisticas')">Estadísticas de venta</button>
    <button class="grande sec" onclick="consultarTab('caducidad')">Caducidad</button>
-  </div><div id="consultar-contenido" style="margin-top:14px"></div></div></section>
+  </div><label>Filtrar en la tabla<input id="consultar-filtro" placeholder="Escribe para filtrar renglones" oninput="filtrarConsultar()"></label>
+  <div id="consultar-contenido" style="margin-top:14px;height:55vh;overflow:auto;border:1px solid #d8c9a3;border-radius:10px;padding:10px"></div></div></section>
  <section id="pantalla-ventas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2 style="display:inline">Entrada de productos — Punto de venta</h2>
   <button class="grande sec" style="margin-left:16px" onclick="abrirCotizar()">Cotizar</button>
@@ -849,6 +850,13 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
     <p style="text-align:center">--------------------------------</p>
     <p>Suma de productos: <b id="suma-productos">0</b></p>
     <p class="total">Precio total: <span id="total">$0</span></p>
+  <div style="display:flex;gap:8px;align-items:end;margin-top:12px;">
+    <label style="flex:0 0 auto">Cantidad
+     <input id="entrada-cantidad" type="number" min="0.01" step="0.01" value="1" maxlength="6" style="width:7ch;text-align:center"></label>
+    <label style="flex:1">Código de barras o NP de la tienda
+     <input id="buscar" placeholder="Escanea o escribe el código y presiona Enter" autofocus
+      oninput="pintarProductos()" onkeydown="if(event.key==='Enter'){event.preventDefault();escanear()}"></label>
+  </div></div>
    </div>
    <div>
     <h3>Sugerencias</h3><div id="productos" style="height:300px;overflow-y:auto;border:1px solid #d8c9a3;border-radius:10px;padding:8px"></div>
@@ -862,13 +870,6 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
      <p><small>Enter o cualquier tecla para continuar</small></p></div>
    </div>
   </div>
-  <div style="display:flex;gap:8px;align-items:end;margin-top:12px;max-width:62%">
-    <label style="flex:0 0 auto">Cantidad
-     <input id="entrada-cantidad" type="number" min="0.01" step="0.01" value="1" maxlength="6" style="width:7ch;text-align:center"></label>
-    <label style="flex:1">Código de barras o NP de la tienda
-     <input id="buscar" placeholder="Escanea o escribe el código y presiona Enter" autofocus
-      oninput="pintarProductos()" onkeydown="if(event.key==='Enter'){event.preventDefault();escanear()}"></label>
-  </div></div>
   <div id="cotizar-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50">
    <div class="panel" style="max-width:420px;margin:10vh auto">
     <h3>Cotizar producto</h3>
@@ -1306,7 +1307,7 @@ function cotizarOtraVez(){$('cotizar-q').value='';$('cotizar-resultado').innerHT
 async function cotizar(){const q=$('cotizar-q').value.trim();if(!q)return;
  const r=await(await fetch('/api/buscar?q='+encodeURIComponent(q))).json();
  $('cotizar-resultado').innerHTML=r.length?r.map(x=>x.tipo==='tienda'?
-  '<p><b>'+x.nombre+'</b> · '+pesos(x.precio_centavos)+'</p>':
+  '<p><b>'+x.sku+'</b> · '+x.nombre+' · '+pesos(x.precio_centavos)+'</p>':
   '<p><b>'+x.nombre+'</b>'+(x.marca?' · '+x.marca:'')+'<br><small>En catálogo, aún sin precio en tu tienda</small></p>').join('')
  :'<p>Sin resultados para esa búsqueda.</p>'}
 function cielo(){const h=new Date().getHours()+new Date().getMinutes()/60;
@@ -1325,6 +1326,9 @@ const fl=$('flores');let fh='';for(let x=30;x<1200;x+=55){const lili=(x/55)%2<1;
 fl.innerHTML=fh;cielo();setInterval(cielo,30000);cargar();
 
 function esc(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function filtrarConsultar(){const f=($('consultar-filtro').value||'').toLowerCase();
+ document.querySelectorAll('#consultar-contenido table tr').forEach((tr,i)=>{
+  if(i===0)return;tr.style.display=tr.textContent.toLowerCase().includes(f)?'':'none'})}
 function consultarTab(tab){
  const C=(E&&E.consultar)||{};let h='';
  if(tab==='inventario'){
