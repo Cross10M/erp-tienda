@@ -140,6 +140,138 @@ def _consultar(con, q):
     return {"inventario":inv,"pagos":pagos,"estadisticas":est,"caducidad":cad,"caja":caja}
 
 
+
+def cargar_simulacion():
+    """Carga UNA sola vez la base simulada de 30 dias (validada en Excel v7)
+    sobre los productos/proveedores/clientes de prueba ya existentes, para que
+    Consultar se pueda gestionar con datos: ventas con descuento, caja
+    entrada/salida, reorden, ordenes de compra, pagos por vencer/vencidos y
+    caducidad 10/20/30. No se ejecuta sola: solo con el boton en Consultar.
+    Todo registro lleva uuid con prefijo sim- y la bandera en configuracion
+    impide cargarla dos veces. Las ventas historicas NO descuentan el
+    inventario actual (es la foto de hoy); algunos productos quedan bajos
+    a proposito para que el reorden marque PEDIR."""
+    import random
+    from datetime import datetime, timedelta, timezone
+    con = db()
+    try:
+        if con.execute("SELECT 1 FROM configuracion WHERE negocio_id=? AND clave='simulacion_30_dias'", (NEGOCIO,)).fetchone():
+            return {"ya_cargada": True, "mensaje": "La simulación de 30 días ya estaba cargada; no se duplicó nada."}
+        productos = [dict(r) for r in con.execute(
+            "SELECT id,sku,nombre,costo_centavos,precio_centavos FROM productos WHERE negocio_id=? AND activo=1 ORDER BY id", (NEGOCIO,))]
+        proveedores = [dict(r) for r in con.execute(
+            "SELECT id,nombre,dias_credito FROM proveedores WHERE negocio_id=? AND activo=1 ORDER BY id", (NEGOCIO,))]
+        clientes = [r[0] for r in con.execute(
+            "SELECT id FROM clientes WHERE negocio_id=? AND activo=1 ORDER BY id", (NEGOCIO,))]
+        if len(productos) < 10 or not proveedores:
+            raise ValueError("Primero deben existir productos y proveedores de prueba para cargar la simulación")
+        rng = random.Random(20261219)
+        con.execute("BEGIN")
+        # Proveedores: dias que surte / frecuencia / tipo (sin pisar lo capturado)
+        patrones = [("LUN,MIE,VIE", "semanal", "Distribuidor"), ("JUE", "catorcenal", "Ruta fabricante"),
+                    ("LUN A SAB", "semanal", "Mayorista"), ("MAR,VIE", "semanal", "Distribuidor"),
+                    ("LUN", "catorcenal", "Productor local")]
+        for i, pr in enumerate(proveedores):
+            dias, frec, tipo = patrones[i % len(patrones)]
+            con.execute("UPDATE proveedores SET dias_surte=COALESCE(dias_surte,?),"
+                        "frecuencia_surtido=COALESCE(frecuencia_surtido,?),tipo=COALESCE(tipo,?) WHERE id=?",
+                        (dias, frec, tipo, pr["id"]))
+        # Producto-proveedor principal con lead time y vigencia
+        vigencias = [7, 14, 30, 90, 180]
+        for i, prod in enumerate(productos):
+            prov = proveedores[(i * 7) % len(proveedores)]
+            con.execute("INSERT OR IGNORE INTO producto_proveedores"
+                        "(producto_id,proveedor_id,precio_compra_centavos,lead_time_dias,es_principal,activo,vigencia_dias)"
+                        " VALUES (?,?,?,?,1,1,?)",
+                        (prod["id"], prov["id"], prod["costo_centavos"], 1 + (i % 5), vigencias[i % len(vigencias)]))
+            con.execute("UPDATE productos SET vigencia_dias=COALESCE(vigencia_dias,?) WHERE id=?",
+                        (vigencias[i % len(vigencias)], prod["id"]))
+        # Ventas de 30 dias: demanda concentrada en los primeros productos
+        pesos = [max(1.0, 30.0 - i * 0.35) for i in range(len(productos))]
+        ahora = datetime.now(timezone.utc).replace(tzinfo=None)
+        folio = con.execute("SELECT COALESCE(MAX(folio),0) FROM ventas WHERE negocio_id=?", (NEGOCIO,)).fetchone()[0]
+        tickets = 0
+        for dia in range(29, -1, -1):
+            for _ in range(rng.randint(14, 24)):
+                folio += 1; tickets += 1
+                fecha = ahora - timedelta(days=dia, hours=rng.randint(0, 9), minutes=rng.randint(0, 59))
+                cliente = rng.choice(clientes) if clientes and rng.random() < 0.10 else None
+                items = {}
+                for _ in range(rng.randint(1, 4)):
+                    prod = rng.choices(productos, weights=pesos)[0]
+                    items[prod["id"]] = items.get(prod["id"], 0) + rng.randint(1, 2)
+                subtotal = descuento = total = 0; detalle = []
+                for pid, cant in items.items():
+                    prod = next(x for x in productos if x["id"] == pid)
+                    pct = rng.choice([0, 0, 0, 0, 0, 10, 20, 30])
+                    motivo = {10: "Por caducar 3 días", 20: "Por caducar 2 días", 30: "Por caducar 1 día"}.get(pct)
+                    lista = prod["precio_centavos"]
+                    final = int(round(lista * (100 - pct) / 100))
+                    subtotal += lista * cant; descuento += (lista - final) * cant; total += final * cant
+                    detalle.append((pid, cant, final, prod["costo_centavos"], pct, motivo, lista))
+                cur = con.execute("INSERT INTO ventas(uuid,negocio_id,folio,cliente_id,usuario_id,estado,"
+                                  "subtotal_centavos,descuento_centavos,total_centavos,creado_en)"
+                                  " VALUES (?,?,?,?,2,'completada',?,?,?,?)",
+                                  (f"sim-venta-{folio}", NEGOCIO, folio, cliente, subtotal, descuento, total,
+                                   fecha.strftime("%Y-%m-%d %H:%M:%S")))
+                vid = cur.lastrowid
+                con.executemany("INSERT INTO venta_detalle(venta_id,producto_id,cantidad,precio_unitario_centavos,"
+                                "costo_unitario_centavos,descuento_pct,descuento_motivo,precio_lista_centavos)"
+                                " VALUES (?,?,?,?,?,?,?,?)",
+                                [(vid, *d) for d in detalle])
+                recibido = ((total + 4999) // 5000) * 5000  # billete siguiente de $50
+                con.execute("INSERT INTO pagos(uuid,negocio_id,venta_id,forma,monto_centavos,creado_en,"
+                            "recibido_centavos,cambio_centavos) VALUES (?,?,?,'efectivo',?,?,?,?)",
+                            (f"sim-pago-{folio}", NEGOCIO, vid, total, fecha.strftime("%Y-%m-%d %H:%M:%S"),
+                             recibido, recibido - total))
+                con.execute("INSERT INTO caja_movimientos(uuid,negocio_id,tipo,entrada_centavos,salida_centavos,"
+                            "referencia_tipo,referencia_id,creado_en) VALUES (?,?, 'venta',?,?, 'venta',?,?)",
+                            (f"sim-caja-{folio}", NEGOCIO, recibido, recibido - total, vid,
+                             fecha.strftime("%Y-%m-%d %H:%M:%S")))
+        # Ordenes de compra + pagos pendientes: vencido / por vencer / pendiente
+        vencimientos = [-6, -2, 1, 3, 7, 14, 21, 30]
+        for i, dias_vence in enumerate(vencimientos):
+            prov = proveedores[(i * 3) % len(proveedores)]
+            lineas = [productos[(i * 11 + j * 7) % len(productos)] for j in range(4)]
+            total_oc = sum(int(round(p["costo_centavos"] * rng.randint(12, 48))) for p in lineas)
+            fecha_orden = (ahora - timedelta(days=max(0, (prov["dias_credito"] or 7) - dias_vence))).date()
+            cur = con.execute("INSERT INTO compras(uuid,negocio_id,proveedor_id,estado,fecha_orden,fecha_recepcion,"
+                              "total_centavos,folio) VALUES (?,?,?,'recibida',?,?,?,?)",
+                              (f"sim-oc-{i+1}", NEGOCIO, prov["id"], fecha_orden.isoformat(),
+                               fecha_orden.isoformat(), total_oc, str(9001 + i)))
+            cid = cur.lastrowid
+            for p_ in lineas:
+                con.execute("INSERT INTO compra_detalle(compra_id,producto_id,cantidad,costo_unitario_centavos)"
+                            " VALUES (?,?,?,?)", (cid, p_["id"], rng.randint(12, 48), p_["costo_centavos"]))
+            vence = (ahora.date() + timedelta(days=dias_vence)).isoformat()
+            con.execute("INSERT INTO cuentas_por_pagar(uuid,negocio_id,proveedor_id,compra_id,monto_centavos,"
+                        "saldo_centavos,fecha_vencimiento,estado) VALUES (?,?,?,?,?,?,?,'abierta')",
+                        (f"sim-cxp-{i+1}", NEGOCIO, prov["id"], cid, total_oc, total_oc, vence))
+        # Caducidad: lotes a 1/2/3/10 dias y uno caducado para baja/merma
+        hoy = ahora.date()
+        for i, dias in enumerate([1, 2, 3, 10, -1]):
+            prod = productos[i * 3]
+            con.execute("INSERT INTO inventario(producto_id,almacen_id,lote,caducidad,cantidad) VALUES (?,1,?,?,?)"
+                        " ON CONFLICT(producto_id,almacen_id,lote) DO UPDATE SET caducidad=excluded.caducidad,"
+                        "cantidad=excluded.cantidad",
+                        (prod["id"], f"SIM-LOTE-{i+1}", (hoy + timedelta(days=dias)).isoformat(), 6 + i * 2))
+        # Existencias bajas en productos de alta demanda -> reorden PEDIR
+        for i in range(min(30, len(productos))):
+            con.execute("INSERT INTO inventario(producto_id,almacen_id,lote,cantidad) VALUES (?,1,'',?)"
+                        " ON CONFLICT(producto_id,almacen_id,lote) DO UPDATE SET cantidad=excluded.cantidad",
+                        (productos[i]["id"], 1 + (i % 3)))
+        con.execute("INSERT INTO configuracion(negocio_id,clave,valor,descripcion) VALUES (?,?,?,?)",
+                    (NEGOCIO, "simulacion_30_dias", ahora.strftime("%Y-%m-%d %H:%M:%S"),
+                     "Base simulada de 30 días cargada para Consultar"))
+        con.commit()
+        return {"ya_cargada": False, "tickets": tickets, "ordenes_compra": len(vencimientos),
+                "mensaje": f"Simulación cargada: {tickets} tickets de 30 días, {len(vencimientos)} órdenes de compra "
+                           "con pagos vencidos/por vencer/pendientes y lotes por caducar."}
+    except Exception:
+        con.rollback(); raise
+    finally:
+        con.close()
+
 def estado():
     con = db()
     q = lambda sql, p=(): [dict(r) for r in con.execute(sql, p)]
@@ -837,7 +969,9 @@ input,select{background:#fff;color:#1f2937;font-size:18px;padding:12px;border-ra
    <button class="grande sec" onclick="consultarTab('pagos')">Pagos a proveedores</button>
    <button class="grande sec" onclick="consultarTab('estadisticas')">Estadísticas de venta</button>
    <button class="grande sec" onclick="consultarTab('caducidad')">Caducidad</button>
-  </div><label>Filtrar en la tabla<input id="consultar-filtro" placeholder="Escribe para filtrar renglones" oninput="filtrarConsultar()"></label>
+  </div><p><button class="grande sec" onclick="cargarSimulacion()">Cargar datos simulados de 30 días</button>
+  <span>Para gestionar Consultar con datos de prueba (ventas, reorden, pagos y caducidad). Se carga una sola vez y no se duplica.</span></p>
+  <label>Filtrar en la tabla<input id="consultar-filtro" placeholder="Escribe para filtrar renglones" oninput="filtrarConsultar()"></label>
   <div id="consultar-contenido" style="margin-top:14px;height:55vh;overflow:auto;border:1px solid #d8c9a3;border-radius:10px;padding:10px"></div></div></section>
  <section id="pantalla-ventas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2 style="display:inline">Entrada de productos — Punto de venta</h2>
@@ -1329,6 +1463,10 @@ function esc(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function filtrarConsultar(){const f=($('consultar-filtro').value||'').toLowerCase();
  document.querySelectorAll('#consultar-contenido table tr').forEach((tr,i)=>{
   if(i===0)return;tr.style.display=tr.textContent.toLowerCase().includes(f)?'':'none'})}
+async function cargarSimulacion(){
+ if(!confirm('Se cargarán ventas, órdenes, pagos y lotes simulados de 30 días en esta base de prueba. ¿Continuar?'))return;
+ const r=await fetch('/api/cargar-simulacion',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+ const d=await r.json();alert(d.mensaje||d.error||'Listo');await cargar();consultarTab('inventario')}
 function consultarTab(tab){
  const C=(E&&E.consultar)||{};let h='';
  if(tab==='inventario'){
@@ -1442,6 +1580,8 @@ class H(BaseHTTPRequestHandler):
                 self.send_json(cancelar_venta(data))
             elif path == "/api/tabla/insertar":
                 self.send_json(insertar_en_tabla(data))
+            elif path == "/api/cargar-simulacion":
+                self.send_json(cargar_simulacion())
             elif path == "/api/skin":
                 self.send_json(cambiar_skin(data["skin"]))
             else:
