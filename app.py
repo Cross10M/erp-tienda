@@ -65,7 +65,9 @@ def asegurar_base():
     def _col(tabla, col, tipo):
         if col not in [r[1] for r in con.execute(f"PRAGMA table_info({tabla})")]:
             con.execute(f"ALTER TABLE {tabla} ADD COLUMN {col} {tipo}")
-    _col("proveedores","dias_surte","TEXT"); _col("proveedores","frecuencia_surtido","TEXT")
+    _col("proveedores","dias_surte","TEXT"); _col("proveedores","frecuencia_surtido","TEXT"); _col("proveedores","tipo","TEXT")
+    _col("productos","categoria","TEXT"); _col("productos","marca","TEXT"); _col("productos","presentacion","TEXT")
+    _col("productos","unidad_medida","TEXT"); _col("productos","vigencia_dias","INTEGER")
     _col("producto_proveedores","vigencia_dias","INTEGER")
     _col("venta_detalle","descuento_pct","REAL DEFAULT 0")
     _col("venta_detalle","descuento_motivo","TEXT")
@@ -190,7 +192,7 @@ def estado():
         "corte_abierto": (q("SELECT * FROM cortes_caja WHERE negocio_id=? AND estado='abierto' ORDER BY id DESC LIMIT 1",(NEGOCIO,)) or [None])[0],
         "metadata_tablas": metadata_tablas(),
         "tablas": q("""SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"""),
-        "proveedores": q("SELECT id, folio, nombre, telefono, dias_surte, frecuencia_surtido, dias_credito FROM proveedores WHERE negocio_id=? AND activo=1", (NEGOCIO,)),
+        "proveedores": q("SELECT id, folio, nombre, telefono, tipo, dias_surte, frecuencia_surtido, dias_credito FROM proveedores WHERE negocio_id=? AND activo=1", (NEGOCIO,)),
         "consultar": _consultar(con, q),
     }
     con.close()
@@ -233,6 +235,8 @@ def registrar_venta(items, forma, pin_gerente=None, recibido_centavos=0):
             total += int(round(cant * precio_final))
             descuento_total += int(round(cant * (p["precio_centavos"]-precio_final)))
             lineas.append((p, cant, precio_final, pct, motivo))
+        if forma == "efectivo" and int(recibido_centavos or 0) < total:
+            raise ValueError(f"Candado de cobro: falta ingresar el efectivo recibido (total ${total/100:.2f})")
         cliente_id = None
         if forma == "credito":
             row = con.execute("SELECT id FROM clientes WHERE negocio_id=? AND activo=1 ORDER BY id LIMIT 1", (NEGOCIO,)).fetchone()
@@ -416,9 +420,14 @@ def alta_producto(d):
                            VALUES (?,?,?,?, 'apertura', ?, ?, 'alta_producto', 1, 'Existencia inicial capturada')""",
                         (str(uuid.uuid4()),NEGOCIO,pid,1,existencia,costo))
         if d.get("concepto"): con.execute("UPDATE productos SET concepto=? WHERE id=?",(d["concepto"],pid))
+        for _c,_k in (("categoria","categoria"),("marca","marca"),("presentacion","presentacion"),("unidad_medida","unidad_medida")):
+            if d.get(_k): con.execute(f"UPDATE productos SET {_c}=? WHERE id=?",(str(d[_k]).strip(),pid))
+        if d.get("vigencia_dias") not in (None,""):
+            con.execute("UPDATE productos SET vigencia_dias=? WHERE id=?",(int(float(d["vigencia_dias"])),pid))
         if d.get("proveedor_id"):
-            con.execute("""INSERT OR IGNORE INTO producto_proveedores (producto_id,proveedor_id,precio_compra_centavos,lead_time_dias,es_principal)
-                           VALUES (?,?,?,?,1)""",(pid,int(d["proveedor_id"]),costo,float(d.get("lead_time_dias") or 3)))
+            con.execute("""INSERT OR IGNORE INTO producto_proveedores (producto_id,proveedor_id,precio_compra_centavos,lead_time_dias,es_principal,vigencia_dias)
+                           VALUES (?,?,?,?,1,?)""",(pid,int(d["proveedor_id"]),costo,float(d.get("lead_time_dias") or 3),
+                           int(float(d["vigencia_dias"])) if d.get("vigencia_dias") not in (None,"") else None))
         con.execute("""INSERT OR REPLACE INTO parametros_producto (producto_id,lead_time_dias) VALUES (?,?)""",
                     (pid,float(d.get("lead_time_dias") or 3)))
         _audit(con,"productos",pid,"alta",nombre); con.commit(); return {"id":pid,"sku":sku,"folio":sku}
@@ -450,8 +459,8 @@ def alta_proveedor(d):
     nombre=(d.get("nombre") or "").strip()
     if not nombre: raise ValueError("Escribe el nombre del proveedor")
     con=db()
-    cur=con.execute("INSERT INTO proveedores (uuid,negocio_id,nombre,razon_comercial,contacto,telefono,email,rfc,domicilio_fiscal,domicilio_fisico,vendedor,pdf_fiscal_anexado,dias_credito,dias_surte,frecuencia_surtido) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        (str(uuid.uuid4()),NEGOCIO,nombre,d.get("razon_comercial"),d.get("contacto") or d.get("vendedor"),d.get("telefono"),d.get("email"),d.get("rfc"),d.get("domicilio_fiscal"),d.get("domicilio_fisico") or d.get("domicilio_fiscal"),d.get("vendedor"),1 if d.get("pdf_fiscal_anexado") else 0,int(d.get("dias_credito") or 0),d.get("dias_surte"),d.get("frecuencia_surtido")))
+    cur=con.execute("INSERT INTO proveedores (uuid,negocio_id,nombre,razon_comercial,contacto,telefono,email,rfc,domicilio_fiscal,domicilio_fisico,vendedor,pdf_fiscal_anexado,dias_credito,dias_surte,frecuencia_surtido,tipo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (str(uuid.uuid4()),NEGOCIO,nombre,d.get("razon_comercial"),d.get("contacto") or d.get("vendedor"),d.get("telefono"),d.get("email"),d.get("rfc"),d.get("domicilio_fiscal"),d.get("domicilio_fisico") or d.get("domicilio_fiscal"),d.get("vendedor"),1 if d.get("pdf_fiscal_anexado") else 0,int(d.get("dias_credito") or 0),d.get("dias_surte"),d.get("frecuencia_surtido"),d.get("tipo")))
     folio=f"PROV-{1000+cur.lastrowid}"; con.execute("UPDATE proveedores SET folio=? WHERE id=?",(folio,cur.lastrowid))
     _audit(con,"proveedores",cur.lastrowid,"alta",nombre); con.commit(); con.close(); return {"id":cur.lastrowid,"folio":folio}
 
@@ -1230,8 +1239,8 @@ let post=async function(ruta,datos,msg,pantalla){try{const r=await fetch(ruta,{m
  if(msg)toast(msg+(d.folio?' · Folio '+d.folio:''));
  await cargar();if(pantalla)ir(pantalla);return d}catch(e){toast('No se pudo conectar con el ERP. Revisa que siga abierto con py app.py');return{error:String(e)}}};
 function altaClienteTodo(){post('/api/cliente',{nombre:val('a-cli-nombre'),telefono:val('a-cli-tel'),email:val('a-cli-email'),rfc:val('a-cli-rfc'),limite_credito:val('a-cli-limite')},'Cliente guardado')}
-function altaProveedorTodo(){post('/api/proveedor',{nombre:val('a-prov-nombre'),contacto:val('a-prov-contacto'),telefono:val('a-prov-tel'),email:val('a-prov-email'),rfc:val('a-prov-rfc'),dias_credito:val('a-prov-credito'),dias_surte:val('a-prov-dias-surte'),frecuencia_surtido:val('a-prov-frecuencia')},'Proveedor guardado')}
-function altaProductoTodo(){post('/api/producto',{nombre:val('a-prod-nombre'),precio:val('a-prod-precio'),costo:val('a-prod-costo'),codigo_barras:val('a-prod-codigo'),existencia:val('a-prod-existencia')},'Producto guardado')}
+function altaProveedorTodo(){post('/api/proveedor',{nombre:val('a-prov-nombre'),tipo:val('a-prov-tipo'),contacto:val('a-prov-contacto'),telefono:val('a-prov-tel'),email:val('a-prov-email'),rfc:val('a-prov-rfc'),dias_credito:val('a-prov-credito'),dias_surte:val('a-prov-dias-surte'),frecuencia_surtido:val('a-prov-frecuencia')},'Proveedor guardado')}
+function altaProductoTodo(){post('/api/producto',{nombre:val('a-prod-nombre'),precio:val('a-prod-precio'),costo:val('a-prod-costo'),codigo_barras:val('a-prod-codigo'),categoria:val('a-prod-categoria'),marca:val('a-prod-marca'),unidad_medida:val('a-prod-unidad'),presentacion:val('a-prod-presentacion'),vigencia_dias:val('a-prod-vigencia'),proveedor_id:val('a-prod-proveedor')||null,existencia:val('a-prod-existencia')},'Producto guardado')}
 function altaAlmacenTodo(){post('/api/almacen',{nombre:val('a-loc-nombre')},'Localidad guardada')}
 function altaProducto(){post('/api/producto',{nombre:val('np-nombre'),concepto:val('np-concepto'),precio:val('np-precio'),costo:val('np-costo'),proveedor_id:val('np-proveedor')||null,lead_time_dias:val('np-lead'),codigo_barras:val('np-codigo'),existencia:val('np-existencia')},'Producto guardado','inventario')}
 function ajustar(){post('/api/ajuste',{producto_id:+val('aj-producto'),existencia_real:val('aj-existencia'),pin_gerente:val('aj-pin'),motivo:val('aj-motivo')},'Conteo guardado','inventario')}
