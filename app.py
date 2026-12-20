@@ -317,11 +317,7 @@ def buscar_sugerencias(q):
         WHERE negocio_id=? AND activo=1 AND (nombre LIKE ? OR sku LIKE ? OR codigo_barras LIKE ?) LIMIT 8""",
         (NEGOCIO,f"%{q}%",f"%{q}%",f"%{q}%")):
         out.append({"tipo":"tienda","id":r[0],"sku":r[1],"nombre":r[2],"precio_centavos":r[3],"codigo":r[4]})
-    try:
-        for r in con.execute("""SELECT codigo,nombre,marca,presentacion FROM catalogo_codigos
-            WHERE nombre LIKE ? OR codigo LIKE ? LIMIT 8""",(f"%{q}%",f"%{q}%")):
-            out.append({"tipo":"catalogo","codigo":r[0],"nombre":r[1],"marca":r[2],"presentacion":r[3]})
-    except Exception: pass
+    # Catalogo precargado NO se muestra en Ventas: solo productos activos dados de alta en la tienda
     con.close(); return out[:12]
 
 
@@ -1132,8 +1128,10 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  if($('datos'))$('datos').innerHTML='<p><b>'+E.tablas.length+' tablas</b></p>'+E.tablas.map(t=>`<p>${t.name}</p>`).join('');
  pintarExplorador();pintarCuenta();}
 function pintarCuenta(){let t=0,n=0,html='';for(const[id,c]of Object.entries(cuenta)){const p=E.productos.find(x=>x.id==id);
- t+=c*p.precio_centavos;n+=c;html+=`<p><button class="grande chico" onclick="cambiarCant(${id},-1)">−</button> ${c} <button class="grande chico" onclick="cambiarCant(${id},1)">+</button> × ${p.nombre} = ${pesos(c*p.precio_centavos)}
- <button class="grande chico" onclick="quitar(${id})">Quitar</button></p>`}
+ t+=c*p.precio_centavos;n+=c;html+=`<p style="display:flex;align-items:center;gap:6px;margin:6px 0;white-space:nowrap;overflow:hidden">
+ <button style="width:26px;height:26px;padding:0;font-size:15px" onclick="cambiarCant(${id},-1)">−</button><b style="min-width:22px;text-align:center">${c}</b><button style="width:26px;height:26px;padding:0;font-size:15px" onclick="cambiarCant(${id},1)">+</button>
+ <span style="flex:1;overflow:hidden;text-overflow:ellipsis">× ${p.nombre} = ${pesos(c*p.precio_centavos)}</span>
+ <button style="padding:4px 10px;font-size:13px" onclick="quitar(${id})">Quitar</button></p>`}
  $('cuenta').innerHTML=html||'<p>Escanea el primer producto para empezar.</p>';
  $('total').textContent=pesos(t);if($('suma-productos'))$('suma-productos').textContent=n;
  validarCobro()}
@@ -1141,7 +1139,7 @@ function quitar(id){delete cuenta[id];pintarCuenta()}
 function cambiarCant(id,d){cuenta[id]=(cuenta[id]||0)+d;if(cuenta[id]<=0)delete cuenta[id];pintarCuenta()}
 function validarCobro(){const t=Object.entries(cuenta).reduce((a,[id,c])=>{const p=E.productos.find(x=>x.id==id);return a+(p?c*p.precio_centavos:0)},0)/100;
  const rec=parseFloat(val('efectivo-recibido'))||0;
- if($('btn-efectivo'))$('btn-efectivo').disabled=!(Object.keys(cuenta).length&&rec>=t&&rec>0)}
+ if($('btn-efectivo'))$('btn-efectivo').disabled=!Object.keys(cuenta).length}
 async function cobrarEfectivo(){const items=Object.entries(cuenta).map(([id,c])=>({producto_id:+id,cantidad:c}));
  if(!items.length){toast('La cuenta está vacía');return}
  const recibido=parseFloat(val('efectivo-recibido'))||0;
