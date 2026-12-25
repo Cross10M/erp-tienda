@@ -272,6 +272,26 @@ def cargar_simulacion():
     finally:
         con.close()
 
+def _productos_con_precio_final(q):
+    """Productos activos con el descuento por caducidad que aplicara la venta
+    (regla Miguel: 3 dias 10%, 2 dias 20%, 1 dia 30%), para que la Cuenta
+    muestre el total real que se va a cobrar y el candado de efectivo no
+    bloquee un pago que si alcanza el total con descuento."""
+    rows = q("""SELECT p.id, p.sku, p.codigo_barras, p.nombre, p.precio_centavos, p.costo_centavos,
+                       COALESCE(SUM(i.cantidad),0) AS existencia,
+                       (SELECT CAST(julianday(i2.caducidad)-julianday(date('now','localtime')) AS INTEGER)
+                        FROM inventario i2 WHERE i2.producto_id=p.id AND i2.cantidad>0
+                          AND i2.caducidad IS NOT NULL ORDER BY i2.caducidad LIMIT 1) AS dias_caducidad
+                FROM productos p LEFT JOIN inventario i ON i.producto_id=p.id
+                WHERE p.negocio_id=? AND p.activo=1 GROUP BY p.id ORDER BY p.nombre""", (NEGOCIO,))
+    for r in rows:
+        d = r.get("dias_caducidad")
+        pct = {3:10, 2:20, 1:30}.get(d, 0) if d is not None else 0
+        r["descuento_pct"] = pct
+        r["precio_final_centavos"] = int(round(r["precio_centavos"] * (100-pct)/100))
+    return rows
+
+
 def estado():
     con = db()
     q = lambda sql, p=(): [dict(r) for r in con.execute(sql, p)]
@@ -280,10 +300,7 @@ def estado():
         "menu": q("SELECT clave, nombre_menu FROM v_menu_negocio WHERE negocio_id=?", (NEGOCIO,)),
         "skin": os.environ.get("ERP_SKIN") or (q("SELECT valor FROM configuracion WHERE negocio_id=? AND clave='g_skin'", (NEGOCIO,)) or [{"valor": "valle_olmeca"}])[0]["valor"],
         "skins": q("SELECT clave, nombre FROM skins"),
-        "productos": q("""SELECT p.id, p.sku, p.codigo_barras, p.nombre, p.precio_centavos, p.costo_centavos,
-                                 COALESCE(SUM(i.cantidad),0) AS existencia
-                          FROM productos p LEFT JOIN inventario i ON i.producto_id=p.id
-                          WHERE p.negocio_id=? AND p.activo=1 GROUP BY p.id ORDER BY p.nombre""", (NEGOCIO,)),
+        "productos": _productos_con_precio_final(q),
         "alertas": q("SELECT sku, nombre, existencia, punto_reorden FROM v_alertas_reorden"),
         "fiado": q("""SELECT c.id, cl.nombre AS cliente, c.saldo_centavos, c.fecha_vencimiento
                       FROM cuentas_por_cobrar c JOIN clientes cl ON cl.id=c.cliente_id
@@ -1263,22 +1280,23 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  if($('datos'))$('datos').innerHTML='<p><b>'+E.tablas.length+' tablas</b></p>'+E.tablas.map(t=>`<p>${t.name}</p>`).join('');
  pintarExplorador();pintarCuenta();}
 function pintarCuenta(){let t=0,n=0,html='';for(const[id,c]of Object.entries(cuenta)){const p=E.productos.find(x=>x.id==id);
- t+=c*p.precio_centavos;n+=c;html+=`<p style="display:flex;align-items:center;gap:6px;margin:6px 0;white-space:nowrap;overflow:hidden">
+ const pf=(p.precio_final_centavos??p.precio_centavos);
+ t+=c*pf;n+=c;html+=`<p style="display:flex;align-items:center;gap:6px;margin:6px 0;white-space:nowrap;overflow:hidden">
  <button style="width:26px;height:26px;padding:0;font-size:15px" onclick="cambiarCant(${id},-1)">−</button><b style="min-width:22px;text-align:center">${c}</b><button style="width:26px;height:26px;padding:0;font-size:15px" onclick="cambiarCant(${id},1)">+</button>
- <span style="flex:1;overflow:hidden;text-overflow:ellipsis">× ${p.nombre} = ${pesos(c*p.precio_centavos)}</span>
+ <span style="flex:1;overflow:hidden;text-overflow:ellipsis">× ${p.nombre} = ${pesos(c*pf)}${p.descuento_pct?` <small>(-${p.descuento_pct}% por caducar, lista ${pesos(c*p.precio_centavos)})</small>`:''}</span>
  <button style="padding:4px 10px;font-size:13px" onclick="quitar(${id})">Quitar</button></p>`}
  $('cuenta').innerHTML=html||'<p>Escanea el primer producto para empezar.</p>';
  $('total').textContent=pesos(t);if($('suma-productos'))$('suma-productos').textContent=n;
  validarCobro()}
 function quitar(id){delete cuenta[id];pintarCuenta()}
 function cambiarCant(id,d){cuenta[id]=(cuenta[id]||0)+d;if(cuenta[id]<=0)delete cuenta[id];pintarCuenta()}
-function validarCobro(){const t=Object.entries(cuenta).reduce((a,[id,c])=>{const p=E.productos.find(x=>x.id==id);return a+(p?c*p.precio_centavos:0)},0)/100;
+function validarCobro(){const t=Object.entries(cuenta).reduce((a,[id,c])=>{const p=E.productos.find(x=>x.id==id);return a+(p?c*(p.precio_final_centavos??p.precio_centavos):0)},0)/100;
  const rec=parseFloat(val('efectivo-recibido'))||0;
  if($('btn-efectivo'))$('btn-efectivo').disabled=!Object.keys(cuenta).length}
 async function cobrarEfectivo(){const items=Object.entries(cuenta).map(([id,c])=>({producto_id:+id,cantidad:c}));
  if(!items.length){toast('La cuenta está vacía');return}
  const recibido=parseFloat(val('efectivo-recibido'))||0;
- const totalCuenta=items.reduce((a,it)=>{const p=E.productos.find(x=>x.id==it.producto_id);return a+(p?it.cantidad*p.precio_centavos:0)},0)/100;
+ const totalCuenta=items.reduce((a,it)=>{const p=E.productos.find(x=>x.id==it.producto_id);return a+(p?it.cantidad*(p.precio_final_centavos??p.precio_centavos):0)},0)/100;
  if(!recibido||recibido<totalCuenta){toast('Candado: ingresa cuánto dinero recibiste del cliente (mínimo '+pesos(Math.round(totalCuenta*100))+')');return}
  const r=await fetch('/api/venta',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({items,forma:'efectivo',recibido_centavos:Math.round(recibido*100)})});
