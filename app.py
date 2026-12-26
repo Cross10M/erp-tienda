@@ -90,6 +90,14 @@ def asegurar_base():
       entrada_centavos INTEGER DEFAULT 0, salida_centavos INTEGER DEFAULT 0,
       referencia_tipo TEXT, referencia_id INTEGER, creado_en TEXT DEFAULT (datetime('now','localtime')))''')
     con.commit(); con.close()
+    # Simulacion inicial de actividades (Miguel, 2026-12-25): solo si la
+    # tabla esta vacia, para que el checklist diario se vea funcionando.
+    _c=db()
+    _vacia=_c.execute("SELECT COUNT(*) FROM actividades WHERE negocio_id=?",(NEGOCIO,)).fetchone()[0]==0
+    _c.close()
+    if _vacia:
+        try: cargar_actividades_ejemplo()
+        except Exception: pass
 
 
 def _consultar(con, q):
@@ -405,6 +413,22 @@ def toggle_actividad(d):
     if not cur.rowcount: con.close(); raise ValueError("Actividad no encontrada")
     activo=con.execute("SELECT activo FROM actividades WHERE id=?",(int(d["id"]),)).fetchone()[0]
     con.commit(); con.close(); return {"ok":True,"activo":activo}
+
+
+ACTIVIDADES_EJEMPLO=[("Contar fondo y abrir caja",1),
+ ("Revisar productos por caducar",1),
+ ("Limpiar refrigerador y revisar temperaturas",3),
+ ("Revisar inventario y preparar pedidos a proveedores",7),
+ ("Inventario general de la tienda",30)]
+
+def cargar_actividades_ejemplo():
+    creadas=[]
+    for descripcion,dias in ACTIVIDADES_EJEMPLO:
+        try: creadas.append(alta_actividad({"descripcion":descripcion,"frecuencia_dias":dias})["folio"])
+        except ValueError: pass  # ya existia, no duplicar
+    return {"ok":True,"creadas":creadas,
+            "mensaje":f"Simulación lista: {len(creadas)} actividades de ejemplo cargadas." if creadas
+                      else "Las actividades de ejemplo ya estaban cargadas; no se duplicó nada."}
 
 def registrar_venta(items, forma, pin_gerente=None, recibido_centavos=0):
     if not items:
@@ -1757,22 +1781,8 @@ main{padding-bottom:36px}
    <button class="tile" onclick="ir('altas')">3 · Altas</button>
   </div>
   <div class="panel"><h2>Hoy en tu tienda</h2><div id="resumen-hoy"></div>
-  <h3>Actividades pendientes</h3><div id="actividades-checklist"></div>
-  <h3>Lista de actividades</h3>
-  <div class="form">
-   <label>Descripción de actividad<input id="act-descripcion" placeholder="Ej. Revisar caducidades"></label>
-   <label>Frecuencia<select id="act-frecuencia">
-    <option value="1">Diario</option><option value="2">Cada 2 días</option>
-    <option value="3">Cada 3 días</option><option value="7" selected>Semanal</option>
-    <option value="14">Cada 2 semanas</option><option value="15">Quincenal</option>
-    <option value="30">Mensual</option><option value="60">Bimestral</option>
-    <option value="90">Trimestral</option><option value="180">Semestral</option>
-    <option value="365">Anual</option>
-   </select></label>
-   <label>Otra frecuencia (días)<input id="act-dias" type="number" min="1" max="3650" placeholder="Opcional"></label>
-   <button class="grande" onclick="altaActividad()">Agregar actividad</button>
-  </div>
-  <div id="actividades-tabla" style="overflow-x:auto;margin-top:12px"></div></div>
+  <h3>Actividades diarias pendientes</h3><div id="actividades-checklist"></div>
+  </div></div>
   <div class="panel" id="error" style="display:none;background:#fee2e2;border-color:#b91c1c"></div></section>
  <section id="pantalla-consultar" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2>Consultar</h2>
@@ -1932,11 +1942,12 @@ main{padding-bottom:36px}
   <div class="acciones"><button class="grande" onclick="ir('fiado')">Cobrar fiado</button>
   <button class="grande sec" onclick="ir('metricas')">Métricas</button></div></div></section>
  <section id="pantalla-altas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
-  <div class="panel"><h2>Altas</h2><p>Elige qué dar de alta. El folio se genera solo: CLI, PROV, NP y LOC consecutivos.</p>
+  <div class="panel"><h2>Altas</h2><p>Elige qué dar de alta. El folio se genera solo: CLI, PROV, NP, LOC y ACT consecutivos.</p>
   <div class="row"><button class="grande" onclick="verAlta('cliente')">Cliente</button>
   <button class="grande" onclick="verAlta('proveedor')">Proveedor</button>
   <button class="grande" onclick="verAlta('producto')">Producto</button>
-  <button class="grande" onclick="verAlta('localidad')">Localidad de almacén</button></div>
+  <button class="grande" onclick="verAlta('localidad')">Localidad de almacén</button>
+  <button class="grande" onclick="verAlta('actividad')">Actividad</button></div>
   <div id="alta-aviso"></div>
   <div class="alta-panel oculto" id="alta-cliente"><h3>Cliente</h3><div class="form">
   <label>Nombre*<input id="a-cli-nombre"></label><label>Teléfono<input id="a-cli-tel"></label>
@@ -1964,6 +1975,23 @@ main{padding-bottom:36px}
   <label>Proveedor principal<select id="a-prod-proveedor"></select></label>
   <label>Existencia inicial<input id="a-prod-existencia" type="number" value="0"></label>
   <button class="grande" onclick="altaProductoTodo()">Alta producto</button></div></div>
+  <div class="alta-panel oculto" id="alta-actividad"><h3>Actividad</h3>
+  <div class="form">
+   <label>Descripción de actividad<input id="act-descripcion" placeholder="Ej. Revisar caducidades"></label>
+   <label>Frecuencia<select id="act-frecuencia">
+    <option value="1">Diario</option><option value="2">Cada 2 días</option>
+    <option value="3">Cada 3 días</option><option value="7" selected>Semanal</option>
+    <option value="14">Cada 2 semanas</option><option value="15">Quincenal</option>
+    <option value="30">Mensual</option><option value="60">Bimestral</option>
+    <option value="90">Trimestral</option><option value="180">Semestral</option>
+    <option value="365">Anual</option>
+   </select></label>
+   <label>Otra frecuencia (días)<input id="act-dias" type="number" min="1" max="3650" placeholder="Opcional"></label>
+   <button class="grande" onclick="altaActividad()">Alta actividad</button>
+   <button class="grande sec" onclick="cargarActividadesEjemplo()">Cargar actividades de ejemplo</button>
+  </div>
+  <h3>Lista de actividades</h3>
+  <div id="actividades-tabla" style="overflow-x:auto;margin-top:12px"></div></div>
   <div class="alta-panel oculto" id="alta-localidad"><h3>Localidad de almacén</h3><div class="form">
   <label>Nombre*<input id="a-loc-nombre"></label>
   <button class="grande" onclick="altaAlmacenTodo()">Alta localidad</button></div></div></div></section>
@@ -2077,12 +2105,12 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  pintarExplorador();pintarCuenta();}
 
 function pintarActividades(){
- const acts=E.actividades||[];const pend=acts.filter(a=>a.pendiente);
+ const acts=E.actividades||[];const pend=acts.filter(a=>a.pendiente&&a.frecuencia_dias===1);
  $('actividades-checklist').innerHTML=pend.length?pend.map(a=>
   `<label class="check-actividad"><input type="checkbox" onchange="completarActividad(${a.id},this)">
    <span>${esc(a.descripcion)} <span class="folio">${esc(a.folio)} · ${esc(a.frecuencia_etiqueta||('Cada '+a.frecuencia_dias+' días'))}</span>
    ${a.dias_atraso>0?`<span class="atraso">(${a.dias_atraso} día(s) de atraso)</span>`:''}</span></label>`).join('')
-  :'<p>Sin actividades pendientes. Todo hecho por hoy.</p>';
+  :'<p>Sin actividades diarias pendientes. Todo hecho por hoy.</p>';
  $('actividades-tabla').innerHTML=acts.length?
   '<table><tr><th>Folio</th><th>Descripción de actividad</th><th>Frecuencia</th><th>Última vez</th><th>Próxima vez</th><th>Estado</th><th></th></tr>'+
   acts.map(a=>`<tr><td>${esc(a.folio)}</td><td>${esc(a.descripcion)}</td>
@@ -2108,6 +2136,11 @@ async function toggleActividad(id){
   body:JSON.stringify({id})});
  const d=await r.json();if(!r.ok){toast(d.error);return}
  toast(d.activo?'Actividad reactivada':'Actividad dada de baja');await cargar()}
+
+async function cargarActividadesEjemplo(){
+ const r=await fetch('/api/actividad/ejemplo',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+ const d=await r.json();if(!r.ok){toast(d.error);return}
+ toast(d.mensaje);await cargar()}
 function pintarCuenta(){let t=0,n=0,html='';for(const[id,c]of Object.entries(cuenta)){const p=E.productos.find(x=>x.id==id);
  const pf=(p.precio_final_centavos??p.precio_centavos);
  t+=c*pf;n+=c;html+=`<p style="display:flex;align-items:center;gap:6px;margin:6px 0;white-space:nowrap;overflow:hidden">
@@ -2438,6 +2471,8 @@ class H(BaseHTTPRequestHandler):
                 self.send_json(completar_actividad(data))
             elif path == "/api/actividad/toggle":
                 self.send_json(toggle_actividad(data))
+            elif path == "/api/actividad/ejemplo":
+                self.send_json(cargar_actividades_ejemplo())
             elif path == "/api/skin":
                 self.send_json(cambiar_skin(data["skin"]))
             else:
