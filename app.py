@@ -1771,6 +1771,27 @@ main{padding-bottom:36px}
 .check-actividad input[type=checkbox]{width:30px;height:30px;flex:0 0 auto;accent-color:var(--acento);cursor:pointer}
 .check-actividad .folio{font-family:'Courier New',monospace;font-size:15px;opacity:.75}
 .check-actividad .atraso{color:#b91c1c;font-size:15px}
+
+/* Colorimetria retro ochentas hippie (Miguel, 2026-12-25, ref. Chico Che):
+   naranja quemado, mostaza, aguacate, mezclilla, cafe y crema.
+   La imagen de fondo no cambia, solo los colores de la interfaz. */
+:root{--panel:#f6e7c8;--borde:#5b3a22;--texto:#3d2812;--acento:#7a8b3d;--acento2:#e0a526}
+.tile{background:rgba(246,231,200,.97)}
+.menu .tile:nth-child(1){background:#d96c2c;color:#fff6e3}
+.menu .tile:nth-child(2){background:#7a8b3d;color:#fff6e3}
+.menu .tile:nth-child(3){background:#2f4a5e;color:#fff6e3}
+.panel{background:rgba(246,231,200,.97)}
+h1{background:linear-gradient(180deg,#e0a526 0 34%,#d96c2c 34% 67%,#b3402e 67%);
+ color:#fff6e3;border-color:#5b3a22;text-shadow:3px 3px 0 #5b3a22;box-shadow:6px 6px 0 #5b3a22}
+#reloj{background:#f6e7c8;border-color:#5b3a22;color:#3d2812}
+button.grande{background:#7a8b3d}
+button.sec{background:#e0a526;color:#3d2812}
+.volver{background:#f6e7c8;color:#2f4a5e;border-color:#2f4a5e;outline-color:#e0a526}
+.check-actividad{background:#fff6e3}
+.check-actividad input[type=checkbox]{accent-color:#d96c2c}
+#toast{background:#2f4a5e;color:#fff6e3}
+input,select{background:#fff6e3}
+.precio{color:#b3402e}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -2053,6 +2074,7 @@ function ir(p){document.querySelectorAll('main>section').forEach(s=>s.classList.
 async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw new Error('El servidor respondió '+r.status);
  E=await r.json()}catch(e){const d=$('error');d.style.display='block';
  d.innerHTML='<h2>Algo no cargó</h2><p>'+e.message+'</p><p>Revisa que la terminal siga abierta con <b>py app.py</b> y recarga la página.</p>';return}document.body.dataset.skin=E.skin;
+ pintarActividades();
  $('titulo').textContent=E.negocio.nombre;
  if($('buscar'))$('buscar').value=''; pintarProductos();
  const opts=E.productos.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');
@@ -2091,7 +2113,6 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  $('compras-lista').innerHTML=E.compras.length?E.compras.map(c=>`<p>Compra #${c.id} · ${c.proveedor} · ${pesos(c.total_centavos)} · ${c.estado}
    ${c.estado==='ordenada'?`<button class="grande chico" onclick="recibirCompra(${c.id})">Recibir mercancía</button>`:''}</p>`).join(''):'<p>Sin compras todavía.</p>';
  const m=E.metricas;
- pintarActividades();
  $('resumen-hoy').innerHTML=`<p>Ventas hoy <b>${pesos(m.ventas_hoy)}</b> · Semana <b>${pesos(m.ventas_semana)}</b> · Pedidos pendientes <b>${m.pedidos_pendientes}</b></p>`;
  $('metricas').innerHTML=`<table><tr><th>Métrica</th><th>Valor</th></tr>
  <tr><td>Ventas de hoy</td><td>${pesos(m.ventas_hoy)}</td></tr><tr><td>Ventas 7 días</td><td>${pesos(m.ventas_semana)}</td></tr>
@@ -2105,7 +2126,7 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  pintarExplorador();pintarCuenta();}
 
 function pintarActividades(){
- const acts=E.actividades||[];const pend=acts.filter(a=>a.pendiente&&a.frecuencia_dias===1);
+ const acts=E.actividades||[];const pend=acts.filter(a=>a.pendiente&&Number(a.frecuencia_dias)===1);
  $('actividades-checklist').innerHTML=pend.length?pend.map(a=>
   `<label class="check-actividad"><input type="checkbox" onchange="completarActividad(${a.id},this)">
    <span>${esc(a.descripcion)} <span class="folio">${esc(a.folio)} · ${esc(a.frecuencia_etiqueta||('Cada '+a.frecuencia_dias+' días'))}</span>
@@ -2125,7 +2146,7 @@ async function altaActividad(){
   body:JSON.stringify({descripcion:val('act-descripcion'),frecuencia_dias:dias})});
  const d=await r.json();if(!r.ok){toast(d.error);return}
  $('act-descripcion').value='';$('act-dias').value='';
- toast('Actividad registrada con folio '+d.folio);await cargar()}
+ toast('Actividad registrada con folio '+d.folio+(dias===1?'. Ya aparece en el checklist diario del inicio.':''));await cargar()}
 async function completarActividad(id,cb){
  const r=await fetch('/api/actividad/completar',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({id})});
