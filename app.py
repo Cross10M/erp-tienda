@@ -2721,7 +2721,13 @@ function pintarCuenta(){let t=0,n=0,html='';for(const[id,c]of Object.entries(cue
  $('total').textContent=pesos(t);if($('suma-productos'))$('suma-productos').textContent=n;
  validarCobro()}
 function quitar(id){delete cuenta[id];pintarCuenta()}
-function cambiarCant(id,d){cuenta[id]=(cuenta[id]||0)+d;if(cuenta[id]<=0)delete cuenta[id];pintarCuenta()}
+function existenciaDe(id){const p=E.productos.find(x=>x.id==id);return p?Number(p.existencia||0):0}
+function puedeAgregar(id,cant){const enCuenta=cuenta[id]||0;const exist=existenciaDe(id);
+ if(enCuenta+cant>exist){const p=E.productos.find(x=>x.id==id);
+  toast('Sin existencias suficientes de '+(p?p.nombre:'ese producto')+': hay '+exist+' y ya llevas '+enCuenta+' en la cuenta');
+  return false}
+ return true}
+function cambiarCant(id,d){if(d>0&&!puedeAgregar(id,d))return;cuenta[id]=(cuenta[id]||0)+d;if(cuenta[id]<=0)delete cuenta[id];pintarCuenta()}
 function validarCobro(){const t=Object.entries(cuenta).reduce((a,[id,c])=>{const p=E.productos.find(x=>x.id==id);return a+(p?c*(p.precio_final_centavos??p.precio_centavos):0)},0)/100;
  const rec=parseFloat(val('efectivo-recibido'))||0;
  if($('btn-efectivo'))$('btn-efectivo').disabled=!Object.keys(cuenta).length}
@@ -2733,14 +2739,14 @@ async function cobrarEfectivo(){const items=Object.entries(cuenta).map(([id,c])=
  const r=await fetch('/api/venta',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({items,forma:'efectivo',recibido_centavos:Math.round(recibido*100)})});
  const d=await r.json();if(!r.ok){toast(d.error);return}
- cuenta={};pintarCuenta();
+ cuenta={};pintarCuenta();await cargar();
  const cambio=recibido-(d.total_centavos/100);
  $('gracias-titulo').style.display='block';$('btn-continuar-venta').style.display='inline-block';
  $('gracias-folio').textContent='Folio '+d.folio+' · Total '+pesos(d.total_centavos);
  $('gracias-cambio').innerHTML=recibido?('<h2>Cambio a devolver: '+pesos(Math.round(Math.max(cambio,0)*100))+'</h2>'):'';
  $('efectivo-recibido').value='';$('buscar').value='';$('entrada-cantidad').value=1;pintarProductos();$('buscar').focus();
  }
-function agregar(id){cuenta[id]=(cuenta[id]||0)+1;pintarCuenta()}
+function agregar(id){if(!puedeAgregar(id,1))return;cuenta[id]=(cuenta[id]||0)+1;pintarCuenta()}
 async function cobrar(forma){const items=Object.entries(cuenta).map(([id,c])=>({producto_id:+id,cantidad:c}));
  const r=await fetch('/api/venta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,forma,pin_gerente:val('pin-fiado')})});
  const d=await r.json();if(!r.ok){toast(d.error);return}cuenta={};toast('¡Venta registrada! Folio '+d.folio);await cargar();ir('menu')}
@@ -2755,7 +2761,7 @@ function pintarProductos(){const q=$('buscar').value.trim();
   $('productos').innerHTML=r.length?r.map(x=>x.tipo==='tienda'?
    `<div class="sugerencia"><div class="sugerencia-info">
      <b>${esc(x.nombre)}</b><br><small>${esc(x.sku)} · ${pesos(x.precio_centavos)} ·
-     Existencias: <b class="${x.existencia>0?'existencia-ok':'existencia-cero'}">${x.existencia}</b></small></div>
+     Existencias: <b class="${(x.existencia-(cuenta[x.id]||0))>0?'existencia-ok':'existencia-cero'}">${x.existencia-(cuenta[x.id]||0)}</b>${cuenta[x.id]?' (en cuenta: '+cuenta[x.id]+')':''}</small></div>
     <button class="btn-agregar" onclick="agregarConCantidad(${x.id})">Agregar</button></div>`:
    `<div class="sugerencia"><div class="sugerencia-info">${esc(x.codigo)} · ${esc(x.nombre)}
     <br><small>(INACTIVO en tu tienda: dar de alta en Altas antes de vender)</small></div></div>`).join('')
@@ -2763,7 +2769,7 @@ function pintarProductos(){const q=$('buscar').value.trim();
 async function escanear(){const q=$('buscar').value.trim();if(!q)return;
  const cant=cantidadValida();if(cant===null)return;
  const p=E.productos.find(x=>(x.codigo_barras||'')===q||(x.sku||'').toLowerCase()===q.toLowerCase());
- if(p){cuenta[p.id]=(cuenta[p.id]||0)+cant;pintarCuenta();
+ if(p){if(!puedeAgregar(p.id,cant))return;cuenta[p.id]=(cuenta[p.id]||0)+cant;pintarCuenta();
   $('buscar').value='';$('entrada-cantidad').value=1;pintarProductos();toast(cant+' × '+p.nombre);return}
  const d=await(await fetch('/api/codigo/'+encodeURIComponent(q))).json();
  $('productos').innerHTML=d.encontrado?
@@ -2814,6 +2820,7 @@ function cantidadValida(){let c=parseFloat(val('entrada-cantidad'))||1;
  if(c>1000){alert('Candado: máximo 1000 piezas por captura.');return null}
  if(c>10&&!confirm('Vas a registrar '+c+' piezas. ¿Es correcto?'))return null;return c}
 function agregarConCantidad(id){const cant=cantidadValida();if(cant===null)return;
+ if(!puedeAgregar(id,cant))return;
  cuenta[id]=(cuenta[id]||0)+cant;pintarCuenta();$('entrada-cantidad').value=1;
  $('buscar').value='';pintarProductos();$('buscar').focus()}
 

@@ -55,6 +55,10 @@ try:
     s, venta = req("POST", "/api/venta", {"items": [{"producto_id": 1, "cantidad": 1}],
                                           "forma": "efectivo", "recibido_centavos": 50000})
     assert s == 200 and venta["folio"], f"Venta normal fallo: {venta}"
+    # Existencias: el servidor bloquea vender mas de lo que hay
+    s, _ = req("POST", "/api/venta", {"items": [{"producto_id": 1, "cantidad": 99999}],
+                                      "forma": "efectivo", "recibido_centavos": 99999999})
+    assert s == 400, f"Venta sin existencias no bloqueo: {s}"
     # Ruta de codigo de barras (P0-2)
     s, _ = req("GET", "/api/codigo/0000000000000")
     assert s == 200, f"/api/codigo fallo: {s}"
