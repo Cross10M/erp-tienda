@@ -2248,6 +2248,18 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
 #toast{background:#00e5ff;color:#14002b}
 .precio{color:#ffe600}
 #cielo{background:linear-gradient(rgba(20,0,43,.08),rgba(20,0,43,.30))!important}
+
+/* Contraste groovy en superficies claras (Miguel, 2026-12-25): el fondo
+   crema se queda, el texto va en cafe oscuro de la paleta retro, nunca
+   rosita claro sobre crema. */
+.cuenta-ticket{border:3px dashed #b3402e;padding:14px;background:#fff6e3;
+ min-height:420px;color:#3d2812;box-shadow:6px 6px 0 #d96c2c}
+.cuenta-ticket h3{color:#b3402e}
+.cuenta-ticket .total{color:#5b3a22}
+.cuenta-ticket label{color:#2f4a5e}
+.cuenta-ticket input{background:#fffdf4;color:#3d2812;border-color:#d96c2c}
+.prod{background:#fff6e3;color:#3d2812}
+.check-actividad{background:#fff6e3;color:#3d2812}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -2276,7 +2288,7 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <div class="panel"><h2 style="display:inline">Entrada de productos — Punto de venta</h2>
   <button class="grande sec" style="margin-left:16px" onclick="abrirCotizar()">Cotizar</button>
   <div class="pos">
-   <div style="border:2px dashed #8a6d4b;border-radius:10px;padding:14px;background:#fffdf4;min-height:420px">
+   <div class="cuenta-ticket">
     <h3 style="text-align:center;margin:0">Cuenta</h3>
     <p style="text-align:center;margin:2px 0 10px">--------------------------------</p>
     <div id="cuenta" style="font-family:ui-monospace,monospace"></div>
