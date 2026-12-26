@@ -2260,6 +2260,28 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
 .cuenta-ticket input{background:#fffdf4;color:#3d2812;border-color:#d96c2c}
 .prod{background:#fff6e3;color:#3d2812}
 .check-actividad{background:#fff6e3;color:#3d2812}
+
+/* Adaptacion Android / pantalla chica (Miguel, 2026-12-25) */
+@media(max-width:700px){
+ header{flex-wrap:wrap;gap:8px;padding:10px}
+ h1{font-size:24px;padding:8px 14px}
+ #reloj{font-size:15px;padding:6px 10px}
+ main{padding:8px 10px 28px}
+ .menu{grid-template-columns:1fr;gap:12px}
+ .tile{font-size:24px;padding:20px 10px;min-height:64px}
+ .panel{padding:14px}
+ .pos{grid-template-columns:1fr}
+ button.grande{width:100%;justify-self:stretch;font-size:20px}
+ button.chico{width:auto}
+ .acciones{flex-direction:column}
+ input,select{font-size:16px;padding:14px}
+ table{font-size:15px}
+ td,th{padding:8px 6px}
+ .total{font-size:32px}
+ .check-actividad{font-size:17px}
+ .cuenta-ticket{min-height:0}
+ #btn-inicio{right:10px;bottom:10px}
+}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -2990,5 +3012,12 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     asegurar_base()
-    print("ERP Tienda en http://127.0.0.1:8765  (Ctrl+C para detener)")
-    ThreadingHTTPServer(("127.0.0.1", 8765), H).serve_forever()
+    # Por defecto solo esta computadora. Para usarlo desde el celular en la
+    # misma red local: ERP_HOST=0.0.0.0 py app.py  (ver aviso de seguridad:
+    # aun no hay login, cualquiera en esa red podria entrar).
+    host=os.environ.get("ERP_HOST","127.0.0.1")
+    print(f"ERP Tienda en http://{host}:8765  (Ctrl+C para detener)")
+    if host!="127.0.0.1":
+        print("AVISO: acceso por red local activo y aun sin login. "
+              "Usalo solo en tu red de confianza.")
+    ThreadingHTTPServer((host, 8765), H).serve_forever()
