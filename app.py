@@ -2282,6 +2282,19 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
  .cuenta-ticket{min-height:0}
  #btn-inicio{right:10px;bottom:10px}
 }
+
+/* Ventas: sugerencias a mitad de ancho con barra visible y resultado
+   de cobro a la derecha de la Cuenta (Miguel, 2026-12-26) */
+.sugerencias{width:50%;height:220px;overflow-y:scroll;border:3px solid #e0a526;
+ padding:8px;background:rgba(27,16,53,.94);color:#f5e9ff;
+ scrollbar-width:auto;scrollbar-color:#d96c2c #241447}
+.sugerencias::-webkit-scrollbar{width:18px}
+.sugerencias::-webkit-scrollbar-track{background:#241447}
+.sugerencias::-webkit-scrollbar-thumb{background:#d96c2c;border:3px solid #241447}
+.resultado-cobro{border:3px solid #e0a526;background:#fff6e3;color:#3d2812;
+ padding:18px;min-height:420px;text-align:center;box-shadow:6px 6px 0 #7a8b3d}
+.resultado-cobro h2{color:#b3402e}
+@media(max-width:700px){.sugerencias{width:100%}.resultado-cobro{min-height:0}}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -2324,17 +2337,18 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
      <input id="buscar" placeholder="Escanea o escribe el código y presiona Enter" autofocus
       oninput="pintarProductos()" onkeydown="if(event.key==='Enter'){event.preventDefault();escanear()}"></label>
   </div></div>
+   <div class="resultado-cobro" id="gracias">
+     <div id="gracias-cambio"><h3>Resultado del cobro</h3><p>Aquí verás el cambio a devolver y el folio al cobrar.</p></div>
+     <h2 id="gracias-titulo" style="display:none">¡Gracias por su compra!</h2><p id="gracias-folio"></p>
+     <button class="grande" id="btn-continuar-venta" style="display:none" onclick="continuarVenta()">Continuar</button>
+   </div>
    </div>
    <div>
-    <h3>Sugerencias</h3><div id="productos" style="height:300px;overflow-y:auto;border:1px solid #d8c9a3;border-radius:10px;padding:8px"></div>
+    <h3>Sugerencias</h3><div id="productos" class="sugerencias"></div>
     <h3>Tipo de cobro</h3><div class="acciones">
     <label>Efectivo recibido $ (obligatorio para cobrar)<input id="efectivo-recibido" oninput="validarCobro()" type="number" min="0" step="0.5" placeholder="Ej. 100"></label>
     <button class="grande" id="btn-efectivo" disabled onclick="cobrarEfectivo()">Cobrar en efectivo</button>
     <button class="grande sec" disabled title="Pospuesta por ahora">Tarjeta (próximamente)</button></div>
-    <div id="gracias" style="display:none;text-align:center;padding:18px">
-     <div id="gracias-cambio"></div><h2>¡Gracias por su compra!</h2><p id="gracias-folio"></p>
-     <button class="grande" onclick="continuarVenta()">Continuar</button>
-     <p><small>Enter o cualquier tecla para continuar</small></p></div>
    </div>
   </div>
   <div id="cotizar-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50">
@@ -2695,11 +2709,11 @@ async function cobrarEfectivo(){const items=Object.entries(cuenta).map(([id,c])=
  const d=await r.json();if(!r.ok){toast(d.error);return}
  cuenta={};pintarCuenta();
  const cambio=recibido-(d.total_centavos/100);
- $('gracias').style.display='block';
+ $('gracias-titulo').style.display='block';$('btn-continuar-venta').style.display='inline-block';
  $('gracias-folio').textContent='Folio '+d.folio+' · Total '+pesos(d.total_centavos);
  $('gracias-cambio').innerHTML=recibido?('<h2>Cambio a devolver: '+pesos(Math.round(Math.max(cambio,0)*100))+'</h2>'):'';
  $('efectivo-recibido').value='';$('buscar').value='';$('entrada-cantidad').value=1;pintarProductos();$('buscar').focus();
- clearTimeout(window._graciasTimer);window._graciasTimer=setTimeout(continuarVenta,10000)}
+ }
 function agregar(id){cuenta[id]=(cuenta[id]||0)+1;pintarCuenta()}
 async function cobrar(forma){const items=Object.entries(cuenta).map(([id,c])=>({producto_id:+id,cantidad:c}));
  const r=await fetch('/api/venta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,forma,pin_gerente:val('pin-fiado')})});
@@ -2842,8 +2856,7 @@ async function altaRapidaCatalogo(codigo,nombre){
  const d=await post('/api/producto',{nombre,precio:+precio,costo:+costo,codigo_barras:codigo,existencia:0});
  if(d&&!d.error){toast('Alta registrada '+d.folio);await cargar();
   const p=E.productos.find(x=>x.sku===d.folio);if(p)agregarConCantidad(p.id)}}
-function continuarVenta(){clearTimeout(window._graciasTimer);$('gracias').style.display='none';$('buscar').focus()}
-document.addEventListener('keydown',e=>{if($('gracias')&&$('gracias').style.display==='block')continuarVenta()});
+function continuarVenta(){$('gracias-cambio').innerHTML='<h3>Resultado del cobro</h3><p>Aquí verás el cambio a devolver y el folio al cobrar.</p>';$('gracias-titulo').style.display='none';$('gracias-folio').textContent='';$('btn-continuar-venta').style.display='none';$('buscar').focus()}
 function abrirCotizar(){$('cotizar-modal').style.display='block';$('cotizar-q').value='';
  $('cotizar-resultado').innerHTML='';$('cotizar-q').focus()}
 function cerrarCotizar(){$('cotizar-modal').style.display='none';$('buscar').focus()}
