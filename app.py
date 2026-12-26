@@ -339,7 +339,7 @@ def estado():
                               FROM cuentas_por_pagar cp JOIN proveedores pr ON pr.id=cp.proveedor_id
                               WHERE cp.negocio_id=? AND cp.saldo_centavos>0 ORDER BY cp.fecha_vencimiento""",(NEGOCIO,)),
         "metricas": q("""SELECT
-          (SELECT COALESCE(SUM(total_centavos),0) FROM ventas WHERE negocio_id=? AND date(creado_en)=date('now')) AS ventas_hoy,
+          (SELECT COALESCE(SUM(total_centavos),0) FROM ventas WHERE negocio_id=? AND estado='completada' AND date(creado_en,'localtime')=date('now','localtime')) AS ventas_hoy,
           (SELECT COALESCE(SUM(total_centavos),0) FROM ventas WHERE negocio_id=? AND creado_en>=date('now','-7 days')) AS ventas_semana,
           (SELECT COALESCE(SUM(saldo_centavos),0) FROM cuentas_por_cobrar WHERE negocio_id=? AND saldo_centavos>0) AS por_cobrar,
           (SELECT COALESCE(SUM(saldo_centavos),0) FROM cuentas_por_pagar WHERE negocio_id=? AND saldo_centavos>0) AS por_pagar,
@@ -554,10 +554,10 @@ def buscar_sugerencias(q):
 
 
 TABLAS_DEPTO={"Ventas":["ventas","venta_detalle","pagos","pedidos","pedido_detalle","clientes"],
- "Almacén":["productos","inventario","movimientos_inventario","localidades"],
+ "Almacén":["productos","inventario","movimientos_inventario","almacenes"],
  "Compras":["compras","compra_detalle","proveedores","cuentas_por_pagar"],
  "Caja":["cortes_caja","cuentas_por_cobrar","abonos"],
- "Sistema":["negocios","usuarios","departamentos","modulos","configuracion","auditoria"]}
+ "Sistema":["negocios","usuarios","departamentos","modulos","configuracion","auditoria_log"]}
 def consultar_tabla(nombre):
     permitidas={t for v in TABLAS_DEPTO.values() for t in v}
     if nombre not in permitidas: return {"error":"Tabla no permitida"}
@@ -763,7 +763,7 @@ def convertir_pedido(d):
     if not pe: con.close(); raise ValueError("Pedido no pendiente")
     items=[{"producto_id":r[0],"cantidad":r[1]} for r in con.execute("SELECT producto_id,cantidad FROM pedido_detalle WHERE pedido_id=?",(pe["id"],))]
     con.close()
-    venta=registrar_venta(items,"efectivo")
+    venta=registrar_venta(items,"efectivo",recibido_centavos=int(d.get("recibido_centavos") or pe["total_centavos"]))
     con=db(); con.execute("UPDATE pedidos SET estado='convertido' WHERE id=?",(pe["id"],))
     _audit(con,"pedidos",pe["id"],"convertido",f"venta folio {venta['folio']}"); con.commit(); con.close()
     return venta
@@ -821,12 +821,12 @@ def toggle_activo(d):
 
 def venta_con_factura(d):
     if not (d.get("rfc") and d.get("razon_social")): raise ValueError("RFC y razón social obligatorios para factura")
-    venta=registrar_venta(d.get("items") or [], d.get("forma","efectivo"))
+    venta=registrar_venta(d.get("items") or [], d.get("forma","efectivo"),d.get("pin_gerente"),int(d.get("recibido_centavos") or 0))
     con=db()
     folio=f"FAC-{venta['folio']:04d}"
     con.execute("""INSERT INTO facturas_solicitadas (uuid,negocio_id,venta_id,folio,rfc,razon_social,direccion_fiscal,email)
                    VALUES (?,?,?,?,?,?,?,?)""",
-                (str(uuid.uuid4()),NEGOCIO,None,folio,d["rfc"],d["razon_social"],d.get("direccion_fiscal"),d.get("email")))
+                (str(uuid.uuid4()),NEGOCIO,con.execute("SELECT id FROM ventas WHERE negocio_id=? AND folio=?",(NEGOCIO,venta["folio"])).fetchone()[0],folio,d["rfc"],d["razon_social"],d.get("direccion_fiscal"),d.get("email")))
     _audit(con,"facturas_solicitadas",venta["folio"],"solicitud",folio); con.commit(); con.close()
     return {**venta,"factura_folio":folio,"estado_factura":"pendiente_timbrar"}
 
@@ -2498,7 +2498,7 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <h3>Usuarios (PIN por usuario, departamento desde el alta)</h3><div id="usuarios"></div>
   <div class="form"><label>Nombre*<input id="us-nombre"></label>
   <label>Departamento*<select id="us-departamento"></select></label>
-  <label>Rol<select id="us-rol"><option value="cajero">Cajero</option><option value="gerente">Gerente</option><option value="dueno">Dueño</option></select></label>
+  <label>Rol<select id="us-rol"><option value="cajero">Cajero</option><option value="almacenista">Almacenista</option><option value="contador">Contador</option><option value="dueno">Dueño</option></select></label>
   <label>PIN*<input id="us-pin" type="password" maxlength="8"></label>
   <button class="grande" onclick="altaUsuario()">Dar de alta usuario</button></div>
   <h3>Panel de administrador — módulos</h3><div id="modulos-config"></div>
@@ -2618,6 +2618,25 @@ async function cargarActividadesEjemplo(){
  const r=await fetch('/api/actividad/ejemplo',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
  const d=await r.json();if(!r.ok){toast(d.error);return}
  toast(d.mensaje);await cargar()}
+
+function pintarConteo(){const sel=$('aj-producto');if(!sel||!E)return;
+ const p=E.productos.find(x=>x.id==sel.value);
+ if($('aj-sistema'))$('aj-sistema').value=p?p.existencia:'';
+ const real=parseFloat(val('aj-existencia'));
+ if($('aj-discrepancia'))$('aj-discrepancia').value=(p&&!isNaN(real))?(real-p.existencia):''}
+function tablaExcel(id,filas,cols){const el=$(id);if(!el)return;
+ el.innerHTML=filas.length?'<table><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr>'+
+  filas.map(f=>'<tr>'+cols.map(c=>'<td>'+esc(f[c[0]]??'')+'</td>').join('')+'</tr>').join('')+'</table>'
+  :'<p>Sin registros todavía.</p>'}
+function calcMargen(){const precio=parseFloat(val('np-precio')),costo=parseFloat(val('np-costo'));
+ if($('np-margen'))$('np-margen').value=(precio>0&&!isNaN(costo))?((precio-costo)/precio*100).toFixed(1)+'%':''}
+function jalarClienteFactura(){const n=parseInt(val('fac-cliente'));if(!n||!E)return;
+ const c=(E.clientes||[]).find(x=>x.id===n||x.folio===('CLI-'+String(n).padStart(4,'0')));
+ if(!c)return;
+ if($('fac-cliente-nombre'))$('fac-cliente-nombre').value=c.nombre||'';
+ if($('fac-rfc'))$('fac-rfc').value=c.rfc||'';
+ if($('fac-razon'))$('fac-razon').value=c.nombre||'';
+ if($('fac-email'))$('fac-email').value=c.email||''}
 function pintarCuenta(){let t=0,n=0,html='';for(const[id,c]of Object.entries(cuenta)){const p=E.productos.find(x=>x.id==id);
  const pf=(p.precio_final_centavos??p.precio_centavos);
  t+=c*pf;n+=c;html+=`<p style="display:flex;align-items:center;gap:6px;margin:6px 0;white-space:nowrap;overflow:hidden">
@@ -2778,7 +2797,7 @@ function pintarTablaExp(){const f=($('exp-filtro').value||'').toLowerCase();
   filas.slice(0,200).map(r=>'<tr>'+idx.map(i=>'<td>'+(r[i]??'')+'</td>').join('')+'</tr>').join('')+
   '</table><p>'+filas.length+' filas</p>'}
 const _postOriginal=post;
-post=async function(ruta,datos){const r=await _postOriginal(ruta,datos);
+post=async function(ruta,datos,msg,pantalla){const r=await _postOriginal(ruta,datos,msg,pantalla);
  if(r&&!r.error&&ruta.startsWith('/api/')&&['producto','cliente','proveedor','almacen'].some(x=>ruta.includes(x))){
   avisoAlta('Alta registrada en sistema'+(r.folio?' con folio '+r.folio:'')+'.');
   document.querySelectorAll('.alta-panel input').forEach(i=>{if(i.type!=='checkbox')i.value=''});}
@@ -2876,7 +2895,7 @@ class H(BaseHTTPRequestHandler):
             q=parse_qs(urlparse(self.path).query).get("q",[""])[0]
             self.send_json(buscar_sugerencias(q))
         elif ruta.startswith("/api/codigo/"):
-            self.send_json(buscar_codigo(ruta.split("/api/codigo/")[1]))
+            self.send_json(buscar_codigo_barras(ruta.split("/api/codigo/")[1]))
         elif ruta.startswith("/api/tabla/"):
             self.send_json(consultar_tabla(ruta.split("/api/tabla/")[1]))
         elif ruta.startswith("/api/ticket/"):
