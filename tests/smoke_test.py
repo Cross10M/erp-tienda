@@ -67,6 +67,9 @@ try:
     assert s == 200 and act["folio"].startswith("ACT-"), f"Alta actividad fallo: {act}"
     estado = req("GET", "/api/estado")[1]
     assert any(a["folio"] == act["folio"] and a["pendiente"] for a in estado["actividades"])
+    # Sugerencias de Ventas con existencias para el operador
+    s, sug = req("GET", "/api/buscar?q=leche")
+    assert s == 200 and sug and "existencia" in sug[0], f"Sugerencias sin existencias: {sug}"
     # Explorador: tablas declaradas existen (P0-6)
     for tablas in estado["tablas_depto"].values():
         for tabla in tablas:

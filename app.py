@@ -545,10 +545,14 @@ def buscar_sugerencias(q):
     q=(q or "").strip()
     if len(q)<2: return []
     con=db(); out=[]
-    for r in con.execute("""SELECT id,sku,nombre,precio_centavos,codigo_barras FROM productos
-        WHERE negocio_id=? AND activo=1 AND (nombre LIKE ? OR sku LIKE ? OR codigo_barras LIKE ?) LIMIT 8""",
+    for r in con.execute("""SELECT p.id,p.sku,p.nombre,p.precio_centavos,p.codigo_barras,
+        COALESCE(SUM(i.cantidad),0) existencia
+        FROM productos p LEFT JOIN inventario i ON i.producto_id=p.id
+        WHERE p.negocio_id=? AND p.activo=1 AND (p.nombre LIKE ? OR p.sku LIKE ? OR p.codigo_barras LIKE ?)
+        GROUP BY p.id LIMIT 8""",
         (NEGOCIO,f"%{q}%",f"%{q}%",f"%{q}%")):
-        out.append({"tipo":"tienda","id":r[0],"sku":r[1],"nombre":r[2],"precio_centavos":r[3],"codigo":r[4]})
+        out.append({"tipo":"tienda","id":r[0],"sku":r[1],"nombre":r[2],"precio_centavos":r[3],
+                    "codigo":r[4],"existencia":r[5]})
     # Catalogo precargado NO se muestra en Ventas: solo productos activos dados de alta en la tienda
     con.close(); return out[:12]
 
@@ -2295,6 +2299,28 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
  padding:18px;min-height:420px;text-align:center;box-shadow:6px 6px 0 #7a8b3d}
 .resultado-cobro h2{color:#b3402e}
 @media(max-width:700px){.sugerencias{width:100%}.resultado-cobro{min-height:0}}
+
+/* Cuadros Cuenta/Resultado en tema cyberpunk con letra legible y
+   sugerencias homologadas (Miguel, 2026-12-26) */
+.cuenta-ticket{background:rgba(27,16,53,.96);color:#f5e9ff;border:3px dashed #ff2e9a;
+ box-shadow:6px 6px 0 #00e5ff}
+.cuenta-ticket h3{color:#00e5ff}
+.cuenta-ticket .total{color:#ffe600}
+.cuenta-ticket label{color:#00e5ff}
+.cuenta-ticket input{background:#14002b;color:#f5e9ff;border-color:#ff2e9a}
+.resultado-cobro{background:rgba(27,16,53,.96);color:#f5e9ff;border-color:#00e5ff;
+ box-shadow:6px 6px 0 #ff2e9a}
+.resultado-cobro h2{color:#00e5ff}
+.sugerencias{width:min(720px,100%);height:auto;max-height:300px}
+.sugerencia{display:flex;align-items:center;gap:12px;padding:10px 6px;
+ border-bottom:1px dashed #7b2fff}
+.sugerencia-info{flex:1;min-width:0;line-height:1.35}
+.btn-agregar{flex:0 0 auto;background:#ff2e9a;color:#14002b;border:0;
+ padding:8px 16px;font-size:15px;font-weight:800;cursor:pointer;
+ box-shadow:3px 3px 0 #00e5ff;min-height:40px}
+.btn-agregar:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #00e5ff}
+.existencia-ok{color:#00e5ff}
+.existencia-cero{color:#ff2e9a}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -2727,10 +2753,12 @@ function pintarProductos(){const q=$('buscar').value.trim();
  clearTimeout(_sugTimer);_sugTimer=setTimeout(async()=>{
   const r=await(await fetch('/api/buscar?q='+encodeURIComponent(q))).json();
   $('productos').innerHTML=r.length?r.map(x=>x.tipo==='tienda'?
-   `<p>${x.sku} · ${x.nombre} · ${pesos(x.precio_centavos)}
-    <button class="grande chico" onclick="agregarConCantidad(${x.id})">Agregar</button></p>`:
-   `<p>${x.codigo} · ${x.nombre}${x.marca?' · '+x.marca:''}${x.presentacion?' · '+x.presentacion:''}
-    <small>(INACTIVO en tu tienda: dar de alta en Altas antes de vender)</small></p>`).join('')
+   `<div class="sugerencia"><div class="sugerencia-info">
+     <b>${esc(x.nombre)}</b><br><small>${esc(x.sku)} · ${pesos(x.precio_centavos)} ·
+     Existencias: <b class="${x.existencia>0?'existencia-ok':'existencia-cero'}">${x.existencia}</b></small></div>
+    <button class="btn-agregar" onclick="agregarConCantidad(${x.id})">Agregar</button></div>`:
+   `<div class="sugerencia"><div class="sugerencia-info">${esc(x.codigo)} · ${esc(x.nombre)}
+    <br><small>(INACTIVO en tu tienda: dar de alta en Altas antes de vender)</small></div></div>`).join('')
   :'<p>Sin sugerencias. Revisa la captura o da de alta el producto.</p>'},180)}
 async function escanear(){const q=$('buscar').value.trim();if(!q)return;
  const cant=cantidadValida();if(cant===null)return;
