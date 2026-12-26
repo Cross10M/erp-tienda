@@ -77,6 +77,14 @@ def asegurar_base():
     con.execute('''CREATE TABLE IF NOT EXISTS promociones(
       id INTEGER PRIMARY KEY, uuid TEXT, negocio_id INTEGER, nombre TEXT,
       descuento_pct REAL, fecha_inicio TEXT, fecha_fin TEXT, activo INTEGER DEFAULT 1)''')
+    con.execute('''CREATE TABLE IF NOT EXISTS actividades(
+      id INTEGER PRIMARY KEY, uuid TEXT, negocio_id INTEGER, folio TEXT,
+      descripcion TEXT NOT NULL, frecuencia_dias INTEGER NOT NULL,
+      frecuencia_etiqueta TEXT, ultima_vez TEXT, proxima_vez TEXT,
+      activo INTEGER DEFAULT 1, creado_en TEXT DEFAULT (datetime('now','localtime')))''')
+    con.execute('''CREATE TABLE IF NOT EXISTS actividades_registro(
+      id INTEGER PRIMARY KEY, uuid TEXT, negocio_id INTEGER, actividad_id INTEGER,
+      fecha TEXT, creado_en TEXT DEFAULT (datetime('now','localtime')))''')
     con.execute('''CREATE TABLE IF NOT EXISTS caja_movimientos(
       id INTEGER PRIMARY KEY, uuid TEXT, negocio_id INTEGER, tipo TEXT,
       entrada_centavos INTEGER DEFAULT 0, salida_centavos INTEGER DEFAULT 0,
@@ -343,9 +351,60 @@ def estado():
         "tablas": q("""SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"""),
         "proveedores": q("SELECT id, folio, nombre, telefono, tipo, dias_surte, frecuencia_surtido, dias_credito FROM proveedores WHERE negocio_id=? AND activo=1", (NEGOCIO,)),
         "consultar": _consultar(con, q),
+        "actividades": q("""SELECT id,folio,descripcion,frecuencia_dias,frecuencia_etiqueta,
+            ultima_vez,proxima_vez,activo,
+            CASE WHEN activo=1 AND (proxima_vez IS NULL OR proxima_vez<=date('now','localtime'))
+                 THEN 1 ELSE 0 END pendiente,
+            CAST(julianday(date('now','localtime'))-julianday(proxima_vez) AS INTEGER) dias_atraso
+            FROM actividades WHERE negocio_id=? ORDER BY activo DESC, proxima_vez, id""",(NEGOCIO,)),
     }
     con.close()
     return data
+
+
+FRECUENCIAS_ACTIVIDAD={1:"Diario",2:"Cada 2 días",3:"Cada 3 días",7:"Semanal",
+ 14:"Cada 2 semanas",15:"Quincenal",30:"Mensual",60:"Bimestral",90:"Trimestral",
+ 180:"Semestral",365:"Anual"}
+
+def alta_actividad(d):
+    descripcion=str(d.get("descripcion") or "").strip()
+    if not descripcion: raise ValueError("Escribe la descripción de la actividad")
+    try: dias=int(d.get("frecuencia_dias") or 0)
+    except Exception: dias=0
+    if dias<1 or dias>3650: raise ValueError("La frecuencia debe ser de 1 a 3650 días")
+    etiqueta=FRECUENCIAS_ACTIVIDAD.get(dias, f"Cada {dias} días")
+    con=db()
+    if con.execute("SELECT 1 FROM actividades WHERE negocio_id=? AND activo=1 AND lower(descripcion)=lower(?)",
+                   (NEGOCIO,descripcion)).fetchone():
+        con.close(); raise ValueError("Ya existe una actividad activa con esa descripción")
+    n=con.execute("SELECT COALESCE(MAX(CAST(substr(folio,5) AS INTEGER)),0)+1 FROM actividades WHERE negocio_id=? AND folio LIKE 'ACT-%'",(NEGOCIO,)).fetchone()[0]
+    folio="ACT-%04d"%n
+    cur=con.execute("""INSERT INTO actividades(uuid,negocio_id,folio,descripcion,frecuencia_dias,
+        frecuencia_etiqueta,proxima_vez) VALUES (?,?,?,?,?,?,date('now','localtime'))""",
+        (str(uuid.uuid4()),NEGOCIO,folio,descripcion,dias,etiqueta))
+    con.commit(); con.close()
+    return {"id":cur.lastrowid,"folio":folio,"frecuencia_etiqueta":etiqueta}
+
+def completar_actividad(d):
+    con=db()
+    a=con.execute("SELECT * FROM actividades WHERE id=? AND negocio_id=? AND activo=1",
+                  (int(d.get("id") or 0),NEGOCIO)).fetchone()
+    if not a: con.close(); raise ValueError("Actividad no encontrada o inactiva")
+    con.execute("INSERT INTO actividades_registro(uuid,negocio_id,actividad_id,fecha) VALUES (?,?,?,date('now','localtime'))",
+                (str(uuid.uuid4()),NEGOCIO,a["id"]))
+    con.execute("""UPDATE actividades SET ultima_vez=date('now','localtime'),
+        proxima_vez=date('now','localtime','+'||frecuencia_dias||' days') WHERE id=?""",(a["id"],))
+    proxima=con.execute("SELECT proxima_vez FROM actividades WHERE id=?",(a["id"],)).fetchone()[0]
+    con.commit(); con.close()
+    return {"ok":True,"folio":a["folio"],"proxima_vez":proxima}
+
+def toggle_actividad(d):
+    con=db()
+    cur=con.execute("UPDATE actividades SET activo=1-activo WHERE id=? AND negocio_id=?",
+                    (int(d.get("id") or 0),NEGOCIO))
+    if not cur.rowcount: con.close(); raise ValueError("Actividad no encontrada")
+    activo=con.execute("SELECT activo FROM actividades WHERE id=?",(int(d["id"]),)).fetchone()[0]
+    con.commit(); con.close(); return {"ok":True,"activo":activo}
 
 def registrar_venta(items, forma, pin_gerente=None, recibido_centavos=0):
     if not items:
@@ -1682,6 +1741,12 @@ header,main{width:min(980px,100%);margin-inline:auto}
 main{padding-bottom:36px}
 .tile{background:rgba(255,243,214,.96)}
 .panel{background:rgba(255,243,214,.96)}
+
+.check-actividad{display:flex;align-items:center;gap:12px;background:#fffdf4;
+ border:3px solid var(--borde);padding:12px 14px;margin:8px 0;font-size:19px;font-weight:700}
+.check-actividad input[type=checkbox]{width:30px;height:30px;flex:0 0 auto;accent-color:var(--acento);cursor:pointer}
+.check-actividad .folio{font-family:'Courier New',monospace;font-size:15px;opacity:.75}
+.check-actividad .atraso{color:#b91c1c;font-size:15px}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -1691,7 +1756,23 @@ main{padding-bottom:36px}
    <button class="tile" onclick="ir('consultar')">2 · Consultar</button>
    <button class="tile" onclick="ir('altas')">3 · Altas</button>
   </div>
-  <div class="panel"><h2>Hoy en tu tienda</h2><div id="resumen-hoy"></div></div>
+  <div class="panel"><h2>Hoy en tu tienda</h2><div id="resumen-hoy"></div>
+  <h3>Actividades pendientes</h3><div id="actividades-checklist"></div>
+  <h3>Lista de actividades</h3>
+  <div class="form">
+   <label>Descripción de actividad<input id="act-descripcion" placeholder="Ej. Revisar caducidades"></label>
+   <label>Frecuencia<select id="act-frecuencia">
+    <option value="1">Diario</option><option value="2">Cada 2 días</option>
+    <option value="3">Cada 3 días</option><option value="7" selected>Semanal</option>
+    <option value="14">Cada 2 semanas</option><option value="15">Quincenal</option>
+    <option value="30">Mensual</option><option value="60">Bimestral</option>
+    <option value="90">Trimestral</option><option value="180">Semestral</option>
+    <option value="365">Anual</option>
+   </select></label>
+   <label>Otra frecuencia (días)<input id="act-dias" type="number" min="1" max="3650" placeholder="Opcional"></label>
+   <button class="grande" onclick="altaActividad()">Agregar actividad</button>
+  </div>
+  <div id="actividades-tabla" style="overflow-x:auto;margin-top:12px"></div></div>
   <div class="panel" id="error" style="display:none;background:#fee2e2;border-color:#b91c1c"></div></section>
  <section id="pantalla-consultar" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2>Consultar</h2>
@@ -1982,6 +2063,7 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  $('compras-lista').innerHTML=E.compras.length?E.compras.map(c=>`<p>Compra #${c.id} · ${c.proveedor} · ${pesos(c.total_centavos)} · ${c.estado}
    ${c.estado==='ordenada'?`<button class="grande chico" onclick="recibirCompra(${c.id})">Recibir mercancía</button>`:''}</p>`).join(''):'<p>Sin compras todavía.</p>';
  const m=E.metricas;
+ pintarActividades();
  $('resumen-hoy').innerHTML=`<p>Ventas hoy <b>${pesos(m.ventas_hoy)}</b> · Semana <b>${pesos(m.ventas_semana)}</b> · Pedidos pendientes <b>${m.pedidos_pendientes}</b></p>`;
  $('metricas').innerHTML=`<table><tr><th>Métrica</th><th>Valor</th></tr>
  <tr><td>Ventas de hoy</td><td>${pesos(m.ventas_hoy)}</td></tr><tr><td>Ventas 7 días</td><td>${pesos(m.ventas_semana)}</td></tr>
@@ -1993,6 +2075,39 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  $('ordenes-lista').innerHTML=E.compras.length?E.compras.map(c=>`<p>OC-${String(c.id).padStart(4,'0')} · ${c.proveedor} · ${pesos(c.total_centavos)} · ${c.estado}</p>`).join(''):'<p>Sin órdenes todavía.</p>';
  if($('datos'))$('datos').innerHTML='<p><b>'+E.tablas.length+' tablas</b></p>'+E.tablas.map(t=>`<p>${t.name}</p>`).join('');
  pintarExplorador();pintarCuenta();}
+
+function pintarActividades(){
+ const acts=E.actividades||[];const pend=acts.filter(a=>a.pendiente);
+ $('actividades-checklist').innerHTML=pend.length?pend.map(a=>
+  `<label class="check-actividad"><input type="checkbox" onchange="completarActividad(${a.id},this)">
+   <span>${esc(a.descripcion)} <span class="folio">${esc(a.folio)} · ${esc(a.frecuencia_etiqueta||('Cada '+a.frecuencia_dias+' días'))}</span>
+   ${a.dias_atraso>0?`<span class="atraso">(${a.dias_atraso} día(s) de atraso)</span>`:''}</span></label>`).join('')
+  :'<p>Sin actividades pendientes. Todo hecho por hoy.</p>';
+ $('actividades-tabla').innerHTML=acts.length?
+  '<table><tr><th>Folio</th><th>Descripción de actividad</th><th>Frecuencia</th><th>Última vez</th><th>Próxima vez</th><th>Estado</th><th></th></tr>'+
+  acts.map(a=>`<tr><td>${esc(a.folio)}</td><td>${esc(a.descripcion)}</td>
+   <td>${esc(a.frecuencia_etiqueta||('Cada '+a.frecuencia_dias+' días'))} (${a.frecuencia_dias} d)</td>
+   <td>${esc(a.ultima_vez||'—')}</td><td>${esc(a.proxima_vez||'—')}</td>
+   <td>${!a.activo?'Inactiva':a.pendiente?'<b class="alerta">Pendiente</b>':'Al día'}</td>
+   <td><button class="grande chico" onclick="toggleActividad(${a.id})">${a.activo?'Dar de baja':'Reactivar'}</button></td></tr>`).join('')+'</table>'
+  :'<p>Todavía no hay actividades. Agrega la primera arriba.</p>'}
+async function altaActividad(){
+ const dias=parseInt(val('act-dias'))||parseInt(val('act-frecuencia'));
+ const r=await fetch('/api/actividad',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({descripcion:val('act-descripcion'),frecuencia_dias:dias})});
+ const d=await r.json();if(!r.ok){toast(d.error);return}
+ $('act-descripcion').value='';$('act-dias').value='';
+ toast('Actividad registrada con folio '+d.folio);await cargar()}
+async function completarActividad(id,cb){
+ const r=await fetch('/api/actividad/completar',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({id})});
+ const d=await r.json();if(!r.ok){cb.checked=false;toast(d.error);return}
+ toast('Hecha '+d.folio+'. Próxima vez: '+d.proxima_vez);await cargar()}
+async function toggleActividad(id){
+ const r=await fetch('/api/actividad/toggle',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({id})});
+ const d=await r.json();if(!r.ok){toast(d.error);return}
+ toast(d.activo?'Actividad reactivada':'Actividad dada de baja');await cargar()}
 function pintarCuenta(){let t=0,n=0,html='';for(const[id,c]of Object.entries(cuenta)){const p=E.productos.find(x=>x.id==id);
  const pf=(p.precio_final_centavos??p.precio_centavos);
  t+=c*pf;n+=c;html+=`<p style="display:flex;align-items:center;gap:6px;margin:6px 0;white-space:nowrap;overflow:hidden">
@@ -2317,6 +2432,12 @@ class H(BaseHTTPRequestHandler):
                 self.send_json(insertar_en_tabla(data))
             elif path == "/api/cargar-simulacion":
                 self.send_json(cargar_simulacion())
+            elif path == "/api/actividad":
+                self.send_json(alta_actividad(data))
+            elif path == "/api/actividad/completar":
+                self.send_json(completar_actividad(data))
+            elif path == "/api/actividad/toggle":
+                self.send_json(toggle_actividad(data))
             elif path == "/api/skin":
                 self.send_json(cambiar_skin(data["skin"]))
             else:
