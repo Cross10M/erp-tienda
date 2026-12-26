@@ -1672,50 +1672,21 @@ button.grande{box-shadow:5px 5px 0 rgba(0,0,0,.45)}
 button.grande:active{transform:translate(3px,3px);box-shadow:2px 2px 0 rgba(0,0,0,.45)}
 .volver{box-shadow:5px 5px 0 rgba(0,0,0,.35)}
 .nube{border-radius:0;clip-path:polygon(0 40%,12% 40%,12% 15%,38% 15%,38% 0,68% 0,68% 18%,90% 18%,90% 42%,100% 42%,100% 78%,82% 78%,82% 100%,18% 100%,18% 78%,0 78%)}
+
+/* Correccion 2026-12-25: fuera la escena dibujada anterior; la escena
+   pixelada es el fondo completo y el contenido va centrado. */
+#fondo-valle{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;
+ object-position:center 38%;image-rendering:pixelated;z-index:-2}
+#cielo{background:linear-gradient(rgba(20,32,48,.10),rgba(20,32,48,.28))!important}
+header,main{width:min(980px,100%);margin-inline:auto}
+main{padding-bottom:36px}
+.tile{background:rgba(255,243,214,.96)}
+.panel{background:rgba(255,243,214,.96)}
 </style></head><body>
-<div id="cielo"></div>
-<svg id="escena" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
- <defs>
-  <linearGradient id="piedra" x1="0" y1="0" x2="0" y2="1">
-   <stop offset="0" stop-color="#9a8a70"/><stop offset="1" stop-color="#6f6049"/></linearGradient>
-  <linearGradient id="basalto" x1="0" y1="0" x2="1" y2="1">
-   <stop offset="0" stop-color="#7d7264"/><stop offset=".55" stop-color="#5d5346"/><stop offset="1" stop-color="#443c31"/></linearGradient>
-  <linearGradient id="pasto" x1="0" y1="0" x2="0" y2="1">
-   <stop offset="0" stop-color="#6fbf4a"/><stop offset="1" stop-color="#3f7d2c"/></linearGradient>
- </defs>
- <rect y="248" width="1200" height="92" fill="url(#pasto)"/>
- <!-- Pirámide escalonada grande -->
- <g stroke="#57492f" stroke-width="2">
-  <polygon points="20,252 150,150 470,150 600,252" fill="url(#piedra)"/>
-  <polygon points="85,252 190,178 430,178 535,252" fill="#857452"/>
-  <polygon points="150,252 225,205 395,205 470,252" fill="#77684f"/>
-  <polygon points="275,252 300,150 320,150 345,252" fill="#a08a64"/>
-  <rect x="262" y="112" width="96" height="42" fill="url(#piedra)"/>
-  <rect x="292" y="124" width="36" height="30" fill="#3d3425"/>
-  <line x1="150" y1="150" x2="470" y2="150"/><line x1="190" y1="178" x2="430" y2="178"/>
-  <line x1="225" y1="205" x2="395" y2="205"/>
- </g>
- <g fill="#5d4f36" opacity=".55">
-  <rect x="120" y="196" width="34" height="8"/><rect x="420" y="196" width="34" height="8"/>
-  <rect x="180" y="224" width="30" height="8"/><rect x="405" y="224" width="30" height="8"/>
- </g>
- <!-- Cabeza olmeca -->
- <g>
-  <ellipse cx="800" cy="185" rx="108" ry="88" fill="url(#basalto)"/>
-  <path d="M700 140 Q800 78 900 140 L900 158 Q800 112 700 158 Z" fill="#4c4336"/>
-  <rect x="692" y="132" width="216" height="20" rx="9" fill="#3d362c"/>
-  <circle cx="800" cy="142" r="10" fill="#2e7d6b"/>
-  <ellipse cx="762" cy="188" rx="17" ry="10" fill="#332c22"/>
-  <ellipse cx="838" cy="188" rx="17" ry="10" fill="#332c22"/>
-  <path d="M800 196 L788 224 Q800 232 812 224 Z" fill="#4c4336"/>
-  <path d="M766 242 Q800 228 834 242 Q800 256 766 242Z" fill="#332c22"/>
-  <ellipse cx="742" cy="150" rx="34" ry="16" fill="#ffffff" opacity=".14"/>
- </g>
- <g id="flores"></g>
-</svg>
+<img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
 <main><button id="btn-inicio" class="volver" style="position:fixed;right:16px;bottom:16px;z-index:50" onclick="ir('menu')">⌂ Menú principal</button>
- <section id="pantalla-menu"><img id="escena-valle" src="/escena-valle.webp" alt="Tiendita en el valle con la cabeza olmeca y la pirámide, en pixel art"><div class="menu">
+ <section id="pantalla-menu"><div class="menu">
    <button class="tile" onclick="ir('ventas')">1 · Vender</button>
    <button class="tile" onclick="ir('consultar')">2 · Consultar</button>
    <button class="tile" onclick="ir('altas')">3 · Altas</button>
@@ -2216,9 +2187,7 @@ function cielo(){const h=new Date().getHours()+new Date().getMinutes()/60;
 for(let i=0;i<5;i++){const n=document.createElement('div');n.className='nube';
  n.style.cssText=`top:${4+i*7}%;width:${90+i*28}px;height:${26+i*6}px;animation-duration:${70+i*22}s;animation-delay:-${i*17}s`;
  document.body.appendChild(n)}
-const fl=$('flores');let fh='';for(let x=30;x<1200;x+=55){const lili=(x/55)%2<1;
- fh+=`<g><rect x="${x}" y="292" width="4" height="34" fill="#2e7d32"/><circle cx="${x+2}" cy="288" r="10" fill="${lili?'#f49ac1':'#ffd93b'}"/><circle cx="${x+2}" cy="288" r="4" fill="${lili?'#fff':'#f59e0b'}"/></g>`}
-fl.innerHTML=fh;cielo();setInterval(cielo,30000);cargar();
+cielo();setInterval(cielo,30000);cargar();
 
 function esc(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function filtrarConsultar(){const f=($('consultar-filtro').value||'').toLowerCase();
