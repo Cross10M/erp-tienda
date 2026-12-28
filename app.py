@@ -326,8 +326,28 @@ def estado():
         "ventas_hoy": q("""SELECT COUNT(*) AS tickets, COALESCE(SUM(total_centavos),0) AS total_centavos
                            FROM ventas WHERE negocio_id=? AND estado='completada'
                            AND date(creado_en,'localtime')=date('now','localtime')""", (NEGOCIO,))[0],
-        "margen": q("SELECT nombre, unidades_vendidas, margen_pesos, margen_pct FROM v_margen_producto ORDER BY margen_pesos DESC"),
-        "clientes": q("SELECT id, folio, nombre, telefono, email, rfc, limite_credito_centavos, activo FROM clientes WHERE negocio_id=? AND activo=1", (NEGOCIO,)),
+        "margen": q("""SELECT pr.id producto_id, m.sku, m.nombre, m.unidades_vendidas, m.margen_pesos, m.margen_pct FROM v_margen_producto m LEFT JOIN productos pr ON pr.sku=m.sku AND pr.negocio_id=? ORDER BY m.margen_pesos DESC""",(NEGOCIO,)),
+        "clientes": q("""SELECT cl.id, cl.folio, cl.nombre, cl.telefono, cl.email, cl.rfc,
+          cl.limite_credito_centavos, cl.activo,
+          COALESCE(SUM(CASE WHEN v.creado_en>=date('now','-7 days') THEN v.total_centavos END),0) gasto_semana_centavos,
+          COALESCE(SUM(CASE WHEN v.creado_en>=date('now','-30 days') THEN v.total_centavos END),0) gasto_mes_centavos,
+          COALESCE(SUM(CASE WHEN v.creado_en>=date('now','-365 days') THEN v.total_centavos END),0) gasto_anio_centavos
+          FROM clientes cl LEFT JOIN ventas v ON v.cliente_id=cl.id AND v.estado='completada'
+          WHERE cl.negocio_id=? AND cl.activo=1 GROUP BY cl.id""", (NEGOCIO,)),
+        "ventas_hora": q("""SELECT strftime('%H',creado_en,'localtime') hora, COUNT(*) tickets,
+          SUM(total_centavos) total_centavos FROM ventas WHERE negocio_id=? AND estado='completada'
+          GROUP BY hora ORDER BY hora""",(NEGOCIO,)),
+        "ventas_tendencia": q("""SELECT date(creado_en,'localtime') dia, SUM(total_centavos) total_centavos,
+          SUM(total_centavos)-SUM(COALESCE((SELECT SUM(vd.cantidad*vd.costo_unitario_centavos) FROM venta_detalle vd
+            WHERE vd.venta_id=ventas.id),0)) utilidad_centavos
+          FROM ventas WHERE negocio_id=? AND estado='completada'
+          GROUP BY dia ORDER BY dia DESC LIMIT 14""",(NEGOCIO,)),
+        "detalle_producto": q("""SELECT vd.producto_id, pr.nombre, pr.sku, v.folio, v.creado_en,
+          vd.cantidad, vd.precio_unitario_centavos precio_centavos, vd.costo_unitario_centavos costo_centavos,
+          (vd.precio_unitario_centavos-vd.costo_unitario_centavos)*vd.cantidad margen_centavos
+          FROM venta_detalle vd JOIN ventas v ON v.id=vd.venta_id
+          JOIN productos pr ON pr.id=vd.producto_id
+          WHERE v.negocio_id=? AND v.estado='completada' ORDER BY v.creado_en DESC LIMIT 2000""",(NEGOCIO,)),
         "crm": q("""SELECT cl.id, cl.folio, cl.nombre, cl.telefono,
           COUNT(v.id) tickets, COALESCE(SUM(v.total_centavos),0) comprado_centavos,
           MAX(v.creado_en) ultima_compra,
@@ -348,7 +368,7 @@ def estado():
           LEFT JOIN unidades_medida um ON um.id=p.unidad_id
           WHERE p.negocio_id=? AND p.activo=1 GROUP BY p.id
           ORDER BY valor_centavos DESC""", (NEGOCIO,)),
-        "pedidos": q("""SELECT pe.id, pe.folio, pe.estado, pe.total_centavos, pe.fecha_promesa,
+        "pedidos": q("""SELECT pe.id, pe.folio, pe.estado, pe.total_centavos, pe.fecha_promesa, pe.creado_en,
                                  COALESCE(cl.nombre,'Público general') AS cliente
                           FROM pedidos pe LEFT JOIN clientes cl ON cl.id=pe.cliente_id
                           WHERE pe.negocio_id=? ORDER BY pe.id DESC LIMIT 20""", (NEGOCIO,)),
@@ -1523,6 +1543,15 @@ h1{margin:0;font-size:clamp(24px,4vw,40px);background:linear-gradient(#a9743f,#7
 #reloj{background:var(--panel);border:3px solid var(--borde);border-radius:12px;padding:8px 16px;font-weight:700;font-size:18px}
 main{max-width:980px;margin:0 auto;padding:10px 16px 40vh}
 .menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-top:18px}
+#seccion-botones{display:block}
+#seccion-botones h3{color:#00e5ff;text-shadow:0 0 8px #ff2ea6;margin:18px 0 8px;
+ border-bottom:2px solid #ff2ea6;padding-bottom:4px}
+#seccion-botones .tile{display:block;width:100%;text-align:left;margin:8px 0;
+ background:rgba(20,0,43,.92);color:#e8fbff;border:3px solid #00e5ff;
+ box-shadow:0 0 12px rgba(0,229,255,.55),6px 6px 0 #ff2ea6}
+.barra-fila{display:flex;align-items:center;gap:8px;margin:4px 0}
+.barra-fila span{min-width:150px}.barra{height:18px;background:#00e5ff;
+ box-shadow:0 0 8px #ff2ea6}.barra.neg{background:#ff2ea6}
 .tile{background:var(--panel);border:4px solid var(--borde);border-radius:18px;padding:26px 10px;font-size:26px;
  font-weight:800;cursor:pointer;box-shadow:0 6px 0 var(--borde);transition:transform .12s}
 .tile:hover,.tile:focus{transform:translateY(-4px) scale(1.02);outline:4px solid var(--acento2)}
@@ -1836,16 +1865,26 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <div class="panel"><h2>Reportes del día</h2><div id="reportes"></div></div></section>
  <section id="pantalla-pedidos" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Pedidos abiertos</h2>
-  <div class="menu"><button class="tile" onclick="ir('pedido-nuevo')">Capturar pedido nuevo</button></div>
+  <p>Pedidos por WhatsApp y mostrador: fecha, hora y tiempo sin cerrar.</p>
   <div id="pedidos"></div></div></section>
  <section id="pantalla-pedido-nuevo" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
-  <div class="panel"><h2>Capturar pedido</h2><div class="form">
-  <label>Cliente<select id="pe-cliente"></select></label>
-  <label>Producto<select id="pe-producto"></select></label>
-  <label>Cantidad<input id="pe-cantidad" type="number" min="1" value="1"></label>
+  <div class="panel"><h2>Capturar pedido</h2>
+  <fieldset><legend>Información básica</legend><div class="form">
+  <label>ID de cliente<select id="pe-cliente"></select></label>
+  <label>Repartidor<input id="pe-repartidor" placeholder="Nombre del repartidor"></label>
+  <label>Cambio con el que pagará $<input id="pe-pagara" type="number" min="0" oninput="pintarPedido()"></label>
+  <label>Cambio a dar $<input id="pe-cambio" readonly></label>
   <label>Fecha promesa<input id="pe-fecha" type="date"></label>
-  <label>Notas<input id="pe-notas" placeholder="Ej. pasa el sábado"></label>
-  <button class="grande" onclick="crearPedido()">Guardar pedido</button></div></div></section>
+  <label>Notas<input id="pe-notas" placeholder="Ej. pedido por WhatsApp"></label></div></fieldset>
+  <fieldset><legend>Detalle · igual que Ventas, varios productos</legend>
+  <div class="row"><label>Producto / NP<select id="pe-producto"></select></label>
+  <label>Cantidad<input id="pe-cantidad" type="number" min="1" value="1"></label>
+  <button class="grande" onclick="agregarLineaPedido()">+ Agregar producto</button></div>
+  <div id="pe-detalle" style="overflow-x:auto"></div></fieldset>
+  <div class="row" style="justify-content:flex-end">
+  <button class="grande sec" onclick="cancelarPedido()">Cancelar</button>
+  <button class="grande" onclick="crearPedido()">Aceptar pedido y dar salida de almacén</button></div>
+  </div></section>
  <section id="pantalla-clientes-consulta" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Consulta de clientes</h2><div id="clientes-tabla"></div></div></section>
  <section id="pantalla-clientes-alta" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
@@ -2038,10 +2077,22 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
   `<h3>${mod}</h3><div class="acciones">${tablas.map(t=>`<button class="grande sec chico" onclick="abrirTabla('${t.tabla}')">${t.tabla} (${t.registros})</button>`).join('')}</div>`).join('');
  $('pe-cliente').innerHTML=E.clientes.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
  $('pe-producto').innerHTML=E.productos.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');
- $('pedidos').innerHTML=E.pedidos.length?E.pedidos.map(pe=>`<p>Pedido #${pe.folio} · ${pe.cliente} · ${pesos(pe.total_centavos)} · ${pe.estado==='pendiente'?'ABIERTO / pendiente':pe.estado==='convertido'?'CERRADO':'CANCELADO'}
-   ${pe.estado==='pendiente'?`<button class="grande chico" onclick="convertirPedido(${pe.id})">Convertir a venta</button>`:''}</p>`).join(''):'<p>Sin pedidos todavía.</p>';
- tablaExcel('clientes-tabla',E.clientes.map(c=>({folio:c.folio||'',nombre:c.nombre,telefono:c.telefono||'',email:c.email||'',rfc:c.rfc||'',limite:pesos(c.limite_credito_centavos||0),estado:c.activo?'Activo':'Inactivo'})),
-  [['folio','Folio'],['nombre','Nombre'],['telefono','Teléfono'],['email','Correo'],['rfc','RFC'],['limite','Límite crédito'],['estado','Estado']]);
+ tablaExcel('pedidos',E.pedidos.map(pe=>{const f=pe.creado_en?new Date(pe.creado_en.replace(' ','T')):null;
+  const horas=f?Math.max(0,(Date.now()-f)/36e5):0;
+  return{folio:pe.folio,cliente:pe.cliente,total:pesos(pe.total_centavos),
+   fecha_hora:pe.creado_en||'',tiempo_sin_cerrar:pe.estado==='pendiente'?
+    (horas<24?horas.toFixed(1)+' h':(horas/24).toFixed(1)+' días'):'Cerrado',
+   estado:pe.estado==='pendiente'?'ABIERTO':pe.estado}}),
+  [['folio','Folio'],['cliente','Cliente'],['total','Total $'],['fecha_hora','Fecha y hora del pedido'],
+   ['tiempo_sin_cerrar','Tiempo sin cerrar'],['estado','Estado']]);
+ tablaExcel('clientes-tabla',[...E.clientes].sort((a,b)=>b.gasto_mes_centavos-a.gasto_mes_centavos)
+  .map(c=>({folio:c.folio||'',nombre:c.nombre,telefono:c.telefono||'',
+   gasto_semana:pesos(c.gasto_semana_centavos||0),gasto_mes:pesos(c.gasto_mes_centavos||0),
+   gasto_anio:pesos(c.gasto_anio_centavos||0),limite:pesos(c.limite_credito_centavos||0),
+   prioridad:(c.gasto_mes_centavos||0)>=(c.limite_credito_centavos||1)?'Alta':'Normal'})),
+  [['folio','Folio'],['nombre','Nombre'],['telefono','Teléfono'],
+   ['gasto_semana','Gastado semana'],['gasto_mes','Gastado mes'],['gasto_anio','Gastado año'],
+   ['limite','Límite crédito'],['prioridad','Prioridad']]);
  if($('clientes'))$('clientes').innerHTML='<table><tr><th>Nombre</th><th>Teléfono</th></tr>'+E.clientes.map(c=>`<tr><td>${c.folio||''} ${c.nombre}</td><td>${c.telefono||''}</td></tr>`).join('')+'</table>';
  $('proveedores-lista').innerHTML=E.proveedores.map(p=>`<p>${p.folio||''} ${p.nombre} — crédito ${p.dias_credito} días <button class="grande chico" onclick="toggleActivo('proveedores',${p.id})">Activo/Inactivo</button></p>`).join('');
  $('compras-lista').innerHTML=E.compras.length?E.compras.map(c=>`<p>Compra #${c.id} · ${c.proveedor} · ${pesos(c.total_centavos)} · ${c.estado}
@@ -2098,7 +2149,11 @@ function pintarCRM(){const el=$('crm-tabla');if(!el||!E.crm)return;
  const total=E.crm.reduce((a,c)=>a+c.comprado_centavos,0);
  const saldo=E.crm.reduce((a,c)=>a+c.saldo_centavos,0);
  $('crm-kpis').innerHTML='<p><b>Clientes activos:</b> '+E.crm.length+
-  ' · <b>Comprado histórico:</b> '+pesos(total)+' · <b>Por cobrar:</b> '+pesos(saldo)+'</p>';
+  ' · <b>Comprado histórico:</b> '+pesos(total)+' · <b>Por cobrar:</b> '+pesos(saldo)+'</p>'+
+  barras('Importancia del cliente · consumo menos saldo por pagar',
+   [...E.crm].sort((a,b)=>(b.comprado_centavos-b.saldo_centavos)-(a.comprado_centavos-a.saldo_centavos))
+   .slice(0,10).map(c=>({etiqueta:c.nombre,valor:c.comprado_centavos-c.saldo_centavos,
+    texto:pesos(c.comprado_centavos)+' comprado · '+pesos(c.saldo_centavos)+' por pagar'})));
  el.innerHTML='<table><tr><th>Folio</th><th>Cliente</th><th>Teléfono</th><th>Tickets</th>'+
   '<th>Comprado</th><th>Ticket prom.</th><th>Última compra</th><th>Saldo fiado</th></tr>'+
   filas.map(c=>'<tr><td>'+esc(c.folio)+'</td><td>'+esc(c.nombre)+'</td><td>'+esc(c.telefono||'')+
@@ -2132,14 +2187,10 @@ const SECCIONES={
  ventas:{titulo:'Ventas',grupos:[
   ['Captura',[['Vender',()=>ir('ventas')],['Dar de alta cliente',()=>ir('clientes-alta')],
    ['Capturar pedido',()=>ir('pedido-nuevo')]]],
-  ['Consulta',[['Ventas del día',()=>mostrarTabla('Ventas del día','ventas',E.ventas_recientes,
-    [['folio','Folio'],['total_centavos','Total $'],['estado','Estado'],['creado_en','Fecha']])],
+  ['Consulta',[['Ventas del día',()=>estadisticasVentasDia()],
    ['Consulta de clientes',()=>ir('clientes-consulta')],
    ['Pedidos abiertos',()=>ir('pedidos')],['CRM clientes',()=>ir('crm')]]],
-  ['Estadísticas',[['Ventas, cotizaciones y márgenes',()=>mostrarTabla(
-    'Estadísticas de Ventas · margen sobre costo de compra','ventas',E.margen,
-    [['nombre','Producto'],['unidades_vendidas','Unidades vendidas'],
-     ['margen_pesos','Margen $'],['margen_pct','Margen %']])]]]]},
+  ['Estadísticas',[['Ventas, cotizaciones y márgenes',()=>tablaMargenes()]]]]},
  proveedores:{titulo:'Proveedores',grupos:[
   ['Captura',[['Dar de alta proveedor',()=>ir('proveedores')],
    ['Dar de alta orden de compra',()=>ir('compras')]]],
@@ -2198,6 +2249,8 @@ function abrirSeccion(clave){const s=SECCIONES[clave];if(!s)return;
  ir('seccion')}
 function mostrarTabla(titulo,seccion,filas,cols){
  _tablaActual={filas:filas||[],cols};
+ const btnAlta=document.querySelector('#pantalla-tabla .grande');
+ if(btnAlta)btnAlta.style.display=(seccion==='ventas'||titulo.includes('Ventas'))?'none':'';
  $('tabla-titulo').textContent=titulo;$('tabla-filtro').value='';
  $('tabla-volver').onclick=()=>abrirSeccion(seccion);
  ir('tabla');pintarTablaExcel()}
@@ -2396,9 +2449,92 @@ function registrarCompra(){post('/api/compra',{proveedor_id:+val('co-proveedor')
 function crearOrden(){post('/api/orden-compra',{proveedor_id:+val('co-proveedor'),producto_id:+val('co-producto'),cantidad:val('co-cantidad'),costo:val('co-costo')},'Orden de compra creada','compras')}
 function altaProveedor(){post('/api/proveedor',{nombre:val('npr-nombre'),telefono:val('npr-telefono'),dias_credito:val('npr-credito')},'Proveedor guardado','compras')}
 function altaProveedor2(){post('/api/proveedor',{nombre:val('npr2-nombre'),razon_comercial:val('npr2-comercial'),rfc:val('npr2-rfc'),domicilio_fiscal:val('npr2-domfiscal'),domicilio_fisico:val('npr2-domfisico'),vendedor:val('npr2-vendedor'),telefono:val('npr2-telefono'),email:val('npr2-email'),pdf_fiscal_anexado:$('npr2-pdf').checked,dias_credito:val('npr2-credito')},'Proveedor guardado','proveedores')}
-function altaCliente2(){post('/api/cliente',{nombre:val('nc2-nombre'),apellido_paterno:val('nc2-paterno'),apellido_materno:val('nc2-materno'),direccion_fiscal:val('nc2-dirfiscal'),direccion_fisica:val('nc2-dirfisica'),codigo_postal:val('nc2-cp'),telefono:val('nc2-telefono'),email:val('nc2-email'),rfc:val('nc2-rfc'),notas:val('nc2-notas'),limite_credito:val('nc2-limite')},'Cliente guardado')}
+function altaCliente2(){const oblig=[['nc2-nombre','Nombre'],['nc2-paterno','Apellido paterno'],
+ ['nc2-materno','Apellido materno'],['nc2-dirfisica','Dirección física'],['nc2-cp','Código postal'],
+ ['nc2-telefono','Teléfono celular'],['nc2-email','Correo'],['nc2-limite','Límite de crédito']];
+ const faltan=oblig.filter(([id])=>!val(id).trim()).map(([,n])=>n);
+ if(faltan.length){toast('Faltan campos obligatorios: '+faltan.join(', '));return}
+ post('/api/cliente',{nombre:val('nc2-nombre'),apellido_paterno:val('nc2-paterno'),apellido_materno:val('nc2-materno'),direccion_fiscal:val('nc2-dirfiscal'),direccion_fisica:val('nc2-dirfisica'),codigo_postal:val('nc2-cp'),telefono:val('nc2-telefono'),email:val('nc2-email'),rfc:val('nc2-rfc'),notas:val('nc2-notas'),limite_credito:val('nc2-limite')},'Cliente guardado')}
 function altaAlmacen(){post('/api/almacen',{nombre:val('al-nombre')},'Localidad guardada','almacen')}
-function crearPedido(){post('/api/pedido',{cliente_id:val('pe-cliente')?+val('pe-cliente'):null,items:[{producto_id:+val('pe-producto'),cantidad:val('pe-cantidad')}],fecha_promesa:val('pe-fecha'),notas:val('pe-notas')},'Pedido guardado','pedidos')}
+let _lineasPedido=[];
+function agregarLineaPedido(){const id=+val('pe-producto'),cant=parseFloat(val('pe-cantidad'))||0;
+ const prod=E.productos.find(x=>x.id===id);
+ if(!prod||cant<=0){toast('Elige producto y cantidad mayor que cero');return}
+ if(cant>prod.existencia){toast('Solo hay '+prod.existencia+' en existencia');return}
+ _lineasPedido.push({producto_id:id,nombre:prod.nombre,sku:prod.sku,cantidad:cant,
+  precio:(prod.precio_centavos||0)/100});pintarPedido()}
+function quitarLineaPedido(i){_lineasPedido.splice(i,1);pintarPedido()}
+function pintarPedido(){const el=$('pe-detalle');if(!el)return;
+ const total=_lineasPedido.reduce((a,l)=>a+l.cantidad*l.precio,0);
+ const pagara=parseFloat(val('pe-pagara'))||0;
+ if($('pe-cambio'))$('pe-cambio').value=pagara?Math.max(0,pagara-total).toFixed(2):'';
+ el.innerHTML='<table><tr><th>Item</th><th>NP</th><th>Producto</th><th>Cantidad</th>'+
+  '<th>Precio $</th><th>Total $</th><th></th></tr>'+
+  _lineasPedido.map((l,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(l.sku)+'</td><td>'+esc(l.nombre)+
+   '</td><td>'+l.cantidad+'</td><td>'+l.precio.toFixed(2)+'</td><td>'+
+   (l.cantidad*l.precio).toFixed(2)+'</td><td><button onclick="quitarLineaPedido('+i+
+   ')">Quitar</button></td></tr>').join('')+
+  '<tr><td colspan="3"><b>TOTALES</b></td><td><b>'+
+  _lineasPedido.reduce((a,l)=>a+l.cantidad,0)+'</b></td><td></td><td><b>'+
+  total.toFixed(2)+'</b></td><td></td></tr></table>'}
+function cancelarPedido(){_lineasPedido=[];pintarPedido();volverAtras()}
+function barras(titulo,filas){const max=Math.max(1,...filas.map(f=>Math.abs(f.valor)));
+ return '<h3>'+esc(titulo)+'</h3>'+filas.map(f=>'<div class="barra-fila"><span>'+esc(f.etiqueta)+
+  '</span><div class="barra'+(f.valor<0?' neg':'')+'" style="width:'+
+  Math.max(2,Math.abs(f.valor)/max*55)+'%"></div><b>'+esc(f.texto)+'</b></div>').join('')}
+function estadisticasVentasDia(){ir('tabla');$('tabla-titulo').textContent='Ventas del día · ¿estoy ganando?';
+ const btnAlta=document.querySelector('#pantalla-tabla .grande');if(btnAlta)btnAlta.style.display='none';
+ $('tabla-volver').onclick=()=>abrirSeccion('ventas');
+ const tend=[...(E.ventas_tendencia||[])].reverse();
+ const util=tend.reduce((a,d)=>a+(d.utilidad_centavos||0),0);
+ const mvp=[...(E.margen||[])].sort((a,b)=>b.unidades_vendidas-a.unidades_vendidas)[0];
+ $('tabla-excel').innerHTML='<p><b>Utilidad últimos 14 días:</b> '+pesos(util)+
+  (util>=0?' · vas ganando':' · vas perdiendo')+'</p>'+
+  (mvp?'<p><b>Producto MVP:</b> '+esc(mvp.nombre)+' · '+mvp.unidades_vendidas+
+   ' unidades · margen '+pesos(Math.round(mvp.margen_pesos*100))+'</p>':'')+
+  barras('Horas de mayor venta',(E.ventas_hora||[]).map(h=>({etiqueta:h.hora+':00 h',
+   valor:h.total_centavos,texto:pesos(h.total_centavos)+' · '+h.tickets+' tickets'})))+
+  barras('Tendencia diaria de ventas',tend.map(d=>({etiqueta:d.dia,valor:d.total_centavos,
+   texto:pesos(d.total_centavos)})))+
+  barras('Utilidad diaria (verde gana, magenta pierde)',tend.map(d=>({etiqueta:d.dia,
+   valor:d.utilidad_centavos,texto:pesos(d.utilidad_centavos)})))+
+  '<h3>Tabla de ventas recientes</h3><div id="ventas-dia-tabla"></div>';
+ tablaExcel('ventas-dia-tabla',E.ventas_recientes,
+  [['folio','Folio'],['total_centavos','Total $'],['estado','Estado'],['creado_en','Fecha']])}
+function consultarSKU(productoId,nombre){ir('tabla');
+ $('tabla-titulo').textContent='Producto / SKU · '+nombre;
+ const btnAlta=document.querySelector('#pantalla-tabla .grande');if(btnAlta)btnAlta.style.display='none';
+ $('tabla-volver').onclick=()=>abrirSeccion('ventas');
+ const filas=(E.detalle_producto||[]).filter(d=>d.producto_id===productoId);
+ const perdida=filas.filter(d=>d.margen_centavos<0);
+ $('tabla-excel').innerHTML='<p><b>Ventas del producto:</b> '+filas.length+
+  ' · <b>Unidades:</b> '+filas.reduce((a,d)=>a+d.cantidad,0)+
+  ' · <b>Margen total:</b> '+pesos(filas.reduce((a,d)=>a+d.margen_centavos,0))+
+  ' · <b>Ventas a pérdida:</b> '+perdida.length+' (filtra Margen con signo menos)</p>'+
+  '<div id="sku-tabla"></div>';
+ tablaExcel('sku-tabla',filas.map(d=>({folio:d.folio,fecha:d.creado_en,cantidad:d.cantidad,
+   precio:pesos(d.precio_centavos),costo:pesos(d.costo_centavos),margen:pesos(d.margen_centavos)})),
+  [['folio','Folio'],['fecha','Fecha'],['cantidad','Cantidad'],['precio','Precio $'],
+   ['costo','Costo $'],['margen','Margen $']])}
+function tablaMargenes(){ir('tabla');
+ $('tabla-titulo').textContent='Ventas, cotizaciones y márgenes · clic en el producto';
+ const btnAlta=document.querySelector('#pantalla-tabla .grande');if(btnAlta)btnAlta.style.display='none';
+ $('tabla-volver').onclick=()=>abrirSeccion('ventas');
+ $('tabla-excel').innerHTML='<table><tr><th>NP / SKU</th><th>Producto</th><th>Unidades</th>'+
+  '<th>Margen $</th><th>Margen %</th></tr>'+
+  (E.margen||[]).map(m=>'<tr><td>'+esc(m.sku)+'</td><td><button class="grande chico sec" '+
+   'onclick="consultarSKU('+m.producto_id+',\''+esc(m.nombre).replace(/'/g,"")+'\')">'+
+   esc(m.nombre)+'</button></td><td>'+m.unidades_vendidas+'</td><td>'+
+   pesos(Math.round(m.margen_pesos*100))+'</td><td>'+
+   (m.margen_pct==null?'—':(m.margen_pct*100).toFixed(1)+'%')+'</td></tr>').join('')+'</table>'}
+
+async function crearPedido(){if(!_lineasPedido.length){toast('Agrega al menos un producto al pedido');return}
+ const notas=[val('pe-notas'),val('pe-repartidor')?'Repartidor: '+val('pe-repartidor'):'',
+  val('pe-pagara')?'Pagará con $'+val('pe-pagara')+' · cambio $'+val('pe-cambio'):''].filter(Boolean).join(' · ');
+ await post('/api/pedido',{cliente_id:val('pe-cliente')?+val('pe-cliente'):null,
+  items:_lineasPedido.map(l=>({producto_id:l.producto_id,cantidad:l.cantidad})),
+  fecha_promesa:val('pe-fecha'),notas},'Pedido guardado');
+ _lineasPedido=[];pintarPedido();await cargar()}
 function convertirPedido(id){post('/api/pedido/convertir',{pedido_id:id},'Pedido convertido a venta','pedidos')}
 function recibirCompra(id){post('/api/compra/recibir',{compra_id:id},'Mercancía recibida','compras')}
 function toggleActivo(tabla,id){post('/api/toggle',{tabla,id},'Estado actualizado')}
