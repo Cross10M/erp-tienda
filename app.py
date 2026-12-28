@@ -65,6 +65,8 @@ def asegurar_base():
     def _col(tabla, col, tipo):
         if col not in [r[1] for r in con.execute(f"PRAGMA table_info({tabla})")]:
             con.execute(f"ALTER TABLE {tabla} ADD COLUMN {col} {tipo}")
+    for _c in ("apellido_paterno","apellido_materno","direccion_fiscal","direccion_fisica","codigo_postal"):
+        _col("clientes",_c,"TEXT")
     _col("proveedores","dias_surte","TEXT"); _col("proveedores","frecuencia_surtido","TEXT"); _col("proveedores","tipo","TEXT")
     _col("productos","categoria","TEXT"); _col("productos","marca","TEXT"); _col("productos","presentacion","TEXT")
     _col("productos","unidad_medida","TEXT"); _col("productos","vigencia_dias","INTEGER")
@@ -758,8 +760,14 @@ def alta_cliente(d):
     tel=(d.get("telefono") or "").strip()
     if tel and con.execute("SELECT 1 FROM clientes WHERE negocio_id=? AND telefono=? AND activo=1",(NEGOCIO,tel)).fetchone():
         con.close(); raise ValueError("Ya existe un cliente con ese teléfono; búscalo en Consulta de clientes")
-    cur=con.execute("INSERT INTO clientes (uuid,negocio_id,nombre,telefono,email,rfc,direccion,notas,limite_credito_centavos) VALUES (?,?,?,?,?,?,?,?,?)",
-        (str(uuid.uuid4()),NEGOCIO,nombre,tel or None,d.get("email"),d.get("rfc"),d.get("direccion"),d.get("notas"),int(round(float(d.get("limite_credito") or 0)*100))))
+    completo=" ".join(x for x in [nombre,(d.get("apellido_paterno") or "").strip(),(d.get("apellido_materno") or "").strip()] if x)
+    cur=con.execute("""INSERT INTO clientes (uuid,negocio_id,nombre,apellido_paterno,apellido_materno,
+        direccion_fiscal,direccion_fisica,codigo_postal,telefono,email,rfc,direccion,notas,limite_credito_centavos)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (str(uuid.uuid4()),NEGOCIO,completo,d.get("apellido_paterno"),d.get("apellido_materno"),
+         d.get("direccion_fiscal"),d.get("direccion_fisica"),d.get("codigo_postal"),
+         tel or None,d.get("email"),d.get("rfc"),d.get("direccion_fisica") or d.get("direccion"),
+         d.get("notas"),int(round(float(d.get("limite_credito") or 0)*100))))
     folio=f"CLI-{1000+cur.lastrowid}"; con.execute("UPDATE clientes SET folio=? WHERE id=?",(folio,cur.lastrowid))
     _audit(con,"clientes",cur.lastrowid,"alta",nombre); con.commit(); con.close(); return {"id":cur.lastrowid,"folio":folio}
 
@@ -1690,7 +1698,7 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <h3>Actividades diarias pendientes</h3><div id="actividades-checklist"></div>
   </div></div>
   <div class="panel" id="error" style="display:none;background:#fee2e2;border-color:#b91c1c"></div></section>
- <section id="pantalla-consultar" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-consultar" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Consultar</h2>
   <div class="acciones">
    <button class="grande sec" onclick="consultarTab('inventario')">Inventario y qué pedir</button>
@@ -1701,7 +1709,7 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <span>Para gestionar Consultar con datos de prueba (ventas, reorden, pagos y caducidad). Se carga una sola vez y no se duplica.</span></p>
   <label>Filtrar en la tabla<input id="consultar-filtro" placeholder="Escribe para filtrar renglones" oninput="filtrarConsultar()"></label>
   <div id="consultar-contenido" style="margin-top:14px;height:55vh;overflow:auto;border:1px solid #d8c9a3;border-radius:10px;padding:10px"></div></div></section>
- <section id="pantalla-ventas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-ventas" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2 style="display:inline">Entrada de productos — Punto de venta</h2>
   <button class="grande sec" style="margin-left:16px" onclick="abrirCotizar()">Cotizar</button>
   <div class="pos">
@@ -1743,14 +1751,14 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
     <button class="grande sec" onclick="cotizarOtraVez()">Cotizar nuevamente</button>
     <button class="grande sec" onclick="cerrarCotizar()">Continuar</button></div>
    </div></div></section>
- <section id="pantalla-seccion" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-seccion" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2 id="seccion-titulo"></h2><div class="menu" id="seccion-botones"></div></div></section>
  <section id="pantalla-tabla" class="oculto"><button class="volver" id="tabla-volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2 id="tabla-titulo"></h2>
   <label>Filtrar tabla<input id="tabla-filtro" placeholder="Escribe para filtrar, como en Excel" oninput="pintarTablaExcel()"></label>
-  <button class="grande" onclick="ir('altas')">Dar de alta SKU / NP</button>
+  <button class="grande" onclick="ir('altas');verAlta('producto')">Dar de alta SKU / NP</button>
   <div id="tabla-excel" style="overflow-x:auto;margin-top:12px"></div></div></section>
- <section id="pantalla-crm" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-crm" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>CRM · Clientes y su valor para la tienda</h2>
   <div id="crm-kpis"></div>
   <label>Buscar cliente<input id="crm-q" placeholder="Nombre o folio" oninput="pintarCRM()"></label>
@@ -1758,7 +1766,7 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <p><small>El cliente 001 es público general: la mayoría de ventas de mostrador.
   Los afiliados con historial permiten fiado controlado, reactivación y promociones.</small></p>
   </div></section>
- <section id="pantalla-inventarios" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-inventarios" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Inventarios · Existencias, valor y rotación</h2>
   <div id="inv-kpis"></div>
   <label>Buscar producto<input id="inv-q" placeholder="NP, nombre o categoría" oninput="pintarInventarios()"></label>
@@ -1775,7 +1783,7 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <label>Dirección fiscal<input id="fac-direccion"></label><label>Correo para enviarla<input id="fac-email"></label>
   <label>Forma de pago<select id="fac-forma"><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option></select></label>
   <button class="grande" onclick="cobrarFactura()">Registrar venta y solicitar factura</button></div></div></section>
- <section id="pantalla-inventario" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-inventario" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>¿Cuánto hay?</h2><div id="inventario"></div>
   <h3>Dar de alta un producto</h3><div class="form">
   <label>Número de parte (automático)<input id="np-sku" readonly></label><label>Nombre*<input id="np-nombre" placeholder="Ej. Leche 1 L"></label><label>Concepto genérico<input id="np-concepto" placeholder="Ej. Leche"></label>
@@ -1789,7 +1797,7 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <label>Existencia real contada<input id="aj-existencia" type="number" min="0" oninput="pintarConteo()"></label><label>Discrepancia (automática)<input id="aj-discrepancia" readonly></label><label>PIN de gerente*<input id="aj-pin" type="password" placeholder="Autoriza el conteo"></label>
   <label>Motivo<input id="aj-motivo" placeholder="Conteo físico"></label>
   <button class="grande sec" onclick="ajustar()">Guardar conteo</button></div></div></section>
- <section id="pantalla-compras" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-compras" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Hay que pedir</h2><div id="compras"></div>
   <h3>Registrar compra recibida</h3><div class="form">
   <label>Proveedor<select id="co-proveedor"></select></label>
@@ -1805,43 +1813,47 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <h3>Recepciones pendientes</h3><div id="compras-lista"></div><div class="acciones"><button class="grande sec chico" onclick="ir('ordenes')">Consultar órdenes de compra</button></div>
   <div class="acciones"><button class="grande sec" onclick="crearOrden()">Crear orden de compra (con los datos de arriba)</button></div>
   <h3>Proveedores</h3><div id="proveedores"></div></div></section>
- <section id="pantalla-fiado" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-fiado" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>¿Quién debe?</h2><div id="fiado"></div>
   <h3>Dar de alta cliente de fiado</h3><div class="form">
   <label>Nombre*<input id="nc-nombre"></label><label>Teléfono<input id="nc-telefono"></label>
   <label>Límite de crédito $<input id="nc-limite" type="number" min="0" value="500"></label>
   <button class="grande" onclick="altaCliente()">Guardar cliente</button></div></div></section>
- <section id="pantalla-reportes" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-reportes" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Reportes del día</h2><div id="reportes"></div></div></section>
- <section id="pantalla-pedidos" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
-  <div class="panel"><h2>Pedidos</h2><div class="acciones">
-  <button class="grande sec chico" onclick="ir('clientes-alta')">Dar de alta cliente</button>
-  <button class="grande chico" onclick="ir('ventas')">Hacer pedido / venta</button>
-  <button class="grande sec chico" onclick="ir('consultas')">Consultar tablas de ventas</button></div><div id="pedidos"></div>
-  <h3>Nuevo pedido</h3><div class="form">
+ <section id="pantalla-pedidos" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
+  <div class="panel"><h2>Pedidos abiertos</h2>
+  <div class="menu"><button class="tile" onclick="ir('pedido-nuevo')">Capturar pedido nuevo</button></div>
+  <div id="pedidos"></div></div></section>
+ <section id="pantalla-pedido-nuevo" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
+  <div class="panel"><h2>Capturar pedido</h2><div class="form">
   <label>Cliente<select id="pe-cliente"></select></label>
   <label>Producto<select id="pe-producto"></select></label>
   <label>Cantidad<input id="pe-cantidad" type="number" min="1" value="1"></label>
   <label>Fecha promesa<input id="pe-fecha" type="date"></label>
   <label>Notas<input id="pe-notas" placeholder="Ej. pasa el sábado"></label>
   <button class="grande" onclick="crearPedido()">Guardar pedido</button></div></div></section>
- <section id="pantalla-clientes" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-clientes" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Clientes</h2><div class="menu">
    <button class="tile" onclick="ir('clientes-consulta')">Consulta: revisar y filtrar</button>
    <button class="tile" onclick="ir('clientes-alta')">Dar de alta cliente</button>
    <button class="tile" onclick="ir('pedidos')">Pedidos abiertos</button>
   </div></div></section>
- <section id="pantalla-clientes-consulta" class="oculto"><button class="volver" onclick="ir('clientes')">◀ Volver a Clientes</button>
+ <section id="pantalla-clientes-consulta" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver a Clientes</button>
   <div class="panel"><h2>Consulta de clientes</h2><div id="clientes-tabla"></div></div></section>
- <section id="pantalla-clientes-alta" class="oculto"><button class="volver" onclick="ir('clientes')">◀ Volver a Clientes</button>
+ <section id="pantalla-clientes-alta" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver a Clientes</button>
   <div class="panel"><h2>Dar de alta cliente</h2><p>El folio CLI se genera solo. El teléfono no puede repetirse.</p>
   <div class="form">
-  <label>Nombre completo*<input id="nc2-nombre"></label><label>Teléfono / celular*<input id="nc2-telefono"></label>
+  <label>Nombre*<input id="nc2-nombre"></label><label>Apellido paterno<input id="nc2-paterno"></label>
+  <label>Apellido materno<input id="nc2-materno"></label>
+  <label>Dirección fiscal<input id="nc2-dirfiscal"></label><label>Dirección física<input id="nc2-dirfisica"></label>
+  <label>Código postal<input id="nc2-cp" maxlength="5"></label>
+  <label>Teléfono celular*<input id="nc2-telefono"></label>
   <label>Correo<input id="nc2-email"></label><label>RFC<input id="nc2-rfc"></label>
-  <label>Dirección<input id="nc2-direccion"></label><label>Notas<input id="nc2-notas" placeholder="Ej. pasa los sábados"></label>
+  <label>Notas<input id="nc2-notas" placeholder="Ej. pasa los sábados"></label>
   <label>Límite de crédito $<input id="nc2-limite" type="number" min="0" value="500"></label>
   <button class="grande" onclick="altaCliente2()">Guardar cliente</button></div></div></section>
- <section id="pantalla-proveedores" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-proveedores" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Proveedores</h2><div id="proveedores-lista"></div>
   <h3>Opinión y respaldo de proveedor</h3><div class="form">
   <label>Proveedor<select id="doc-proveedor"></select></label>
@@ -1858,20 +1870,20 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <label>Días de crédito<input id="npr2-credito" type="number" min="0" value="0"></label>
   
   <button class="grande" onclick="altaProveedor2()">Guardar proveedor</button></div></div></section>
- <section id="pantalla-datos" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-datos" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Datos y tablas</h2><p>Vista de auditoría: qué tablas existen y para qué grupo son. La captura diaria se hace en las pantallas de proceso, no tabla por tabla.</p><div id="datos"></div></div></section>
- <section id="pantalla-almacen" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-almacen" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Almacén / Inventario</h2><div id="almacenes"></div>
   <h3>Alta de localidad</h3><div class="form"><label>Nombre de la localidad*<input id="al-nombre" placeholder="Ej. Bodega trasera"></label>
   <button class="grande" onclick="altaAlmacen()">Guardar localidad</button></div>
   <div class="acciones"><button class="grande sec" onclick="ir('inventario')">Existencias y conteos</button>
   <button class="grande sec" onclick="ir('compras')">Recepciones de compra</button></div></div></section>
- <section id="pantalla-cuentas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-cuentas" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Cuentas por pagar y cobrar</h2><div id="cuentas-resumen"></div>
   <h3>Por pagar a proveedores</h3><div id="cuentas-pagar"></div>
   <div class="acciones"><button class="grande" onclick="ir('fiado')">Cobrar fiado</button>
   <button class="grande sec" onclick="ir('metricas')">Métricas</button></div></div></section>
- <section id="pantalla-altas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-altas" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Altas</h2><p>Elige qué dar de alta. El folio se genera solo: CLI, PROV, NP, LOC y ACT consecutivos.</p>
   <div class="row"><button class="grande" onclick="verAlta('cliente')">Cliente</button>
   <button class="grande" onclick="verAlta('proveedor')">Proveedor</button>
@@ -1925,12 +1937,12 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <div class="alta-panel oculto" id="alta-localidad"><h3>Localidad de almacén</h3><div class="form">
   <label>Nombre*<input id="a-loc-nombre"></label>
   <button class="grande" onclick="altaAlmacenTodo()">Alta localidad</button></div></div></div></section>
- <section id="pantalla-metricas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-metricas" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Métricas de tu tienda</h2><div id="metricas"></div>
   <p>Estas son las métricas base. Dime cuáles quieres ver tú y las dejamos fijas aquí.</p></div></section>
  <section id="pantalla-ordenes" class="oculto"><button class="volver" onclick="ir('compras')">◀ Volver a Compras</button>
   <div class="panel"><h2>Consulta de órdenes de compra</h2><div id="ordenes-lista"></div></div></section>
- <section id="pantalla-consultas" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-consultas" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Consulta de tablas</h2><p>Aquí ves los folios consecutivos y filtras/ordenas como en Excel.</p>
   <div class="acciones">
    <button class="grande sec chico" onclick="consultaTabla('ventas')">Ventas</button>
@@ -1940,13 +1952,13 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
    <button class="grande sec chico" onclick="consultaTabla('proveedores')">Proveedores</button>
    <button class="grande sec chico" onclick="consultaTabla('clientes')">Clientes</button>
   </div><div id="consulta-tabla"></div></div></section>
- <section id="pantalla-caja" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-caja" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Caja — corte por turno</h2><div id="caja-estado"></div>
   <div class="form"><label>Fondo de apertura $<input id="caja-fondo" type="number" min="0" value="500"></label>
   <button class="grande" onclick="abrirCaja()">Abrir turno</button>
   <button class="grande sec" onclick="cerrarCaja()">Cerrar turno y cortar</button></div>
   <p>En Consulta de tablas puedes observar las ventas por día; el corte es por turno.</p></div></section>
- <section id="pantalla-configuraciones" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-configuraciones" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Configuraciones</h2>
   <h3>Usuarios (PIN por usuario, departamento desde el alta)</h3><div id="usuarios"></div>
   <div class="form"><label>Nombre*<input id="us-nombre"></label>
@@ -1958,18 +1970,18 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <h3>Panel de administrador — textbox de captura</h3>
   <p>Habilita o deshabilita campos de captura por pantalla. Lo obligatorio no se apaga a la ligera.</p>
   <div id="campos-config"></div></div></section>
- <section id="pantalla-explorador-viejo" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-explorador-viejo" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Explorador de tablas por módulo</h2>
   <p>Una pantalla por tabla: campos en blanco para capturar, con su tipo, si es obligatorio, llave o referencia. Lo automático (id, uuid, fecha) lo llena el sistema. Captura directa protegida con PIN de gerente.</p>
   <div id="explorador-modulos"></div><div id="explorador-tabla"></div></div></section>
- <section id="pantalla-catalogo" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+ <section id="pantalla-catalogo" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Catálogo de códigos de barras</h2>
   <p>Escanea o escribe un código para consultar qué producto es, sin darlo de alta. Datos de Open Food Facts (licencia ODbL).</p>
   <div class="form"><label>Código de barras<input id="cat-codigo" placeholder="Ej. 7501000000000"
    onkeydown="if(event.key==='Enter'){event.preventDefault();consultarCodigo()}"></label>
   <button class="grande" onclick="consultarCodigo()">Consultar código</button></div>
   <div id="cat-resultado"></div></div></section>
-<section id="pantalla-explorador" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+<section id="pantalla-explorador" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
  <div class="panel"><h2>Explorador de tablas por departamento</h2>
  <div id="exp-deptos"></div><div id="exp-tablas"></div>
  <label>Filtrar filas <input id="exp-filtro" placeholder="Escribe para filtrar" oninput="pintarTablaExp()"></label>
@@ -1979,7 +1991,13 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
 let E=null,cuenta={};
 const $=id=>document.getElementById(id), pesos=c=>'$'+(c/100).toLocaleString('es-MX',{minimumFractionDigits:2});
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('ver');setTimeout(()=>t.classList.remove('ver'),2600)}
-function ir(p){document.querySelectorAll('main>section').forEach(s=>s.classList.add('oculto'));$('pantalla-'+p).classList.remove('oculto');window.scrollTo(0,0)}
+let _pilaNav=['menu'],_actual='menu';
+function ir(p){if(p!==_actual){_pilaNav.push(p);_actual=p}
+ document.querySelectorAll('main>section').forEach(s=>s.classList.add('oculto'));
+ $('pantalla-'+p).classList.remove('oculto');window.scrollTo(0,0)}
+function volverAtras(){_pilaNav.pop();const destino=_pilaNav[_pilaNav.length-1]||'menu';
+ _actual=destino;document.querySelectorAll('main>section').forEach(s=>s.classList.add('oculto'));
+ $('pantalla-'+destino).classList.remove('oculto');window.scrollTo(0,0)}
 async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw new Error('El servidor respondió '+r.status);
  E=await r.json()}catch(e){const d=$('error');d.style.display='block';
  d.innerHTML='<h2>Algo no cargó</h2><p>'+e.message+'</p><p>Revisa que la terminal siga abierta con <b>py app.py</b> y recarga la página.</p>';return}document.body.dataset.skin=E.skin;
@@ -2179,10 +2197,27 @@ function pintarConteo(){const sel=$('aj-producto');if(!sel||!E)return;
  if($('aj-sistema'))$('aj-sistema').value=p?p.existencia:'';
  const real=parseFloat(val('aj-existencia'));
  if($('aj-discrepancia'))$('aj-discrepancia').value=(p&&!isNaN(real))?(real-p.existencia):''}
-function tablaExcel(id,filas,cols){const el=$(id);if(!el)return;
- el.innerHTML=filas.length?'<table><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr>'+
-  filas.map(f=>'<tr>'+cols.map(c=>'<td>'+esc(f[c[0]]??'')+'</td>').join('')+'</tr>').join('')+'</table>'
-  :'<p>Sin registros todavía.</p>'}
+const _tablasExcel={};
+function tablaExcel(id,filas,cols){_tablasExcel[id]={filas:filas||[],cols,filtros:{},orden:null};
+ pintarTablaExcelId(id)}
+function pintarTablaExcelId(id){const el=$(id);if(!el)return;const T=_tablasExcel[id];
+ let filas=T.filas.filter(f=>T.cols.every(c=>{const q=(T.filtros[c[0]]||'').toLowerCase();
+  return !q||String(f[c[0]]??'').toLowerCase().includes(q)}));
+ if(T.orden){const {col,dir}=T.orden;
+  filas=[...filas].sort((a,b)=>{const x=a[col],y=b[col];
+   return (typeof x==='number'&&typeof y==='number'?x-y:String(x??'').localeCompare(String(y??'')))*dir})}
+ el.innerHTML='<p><small>'+filas.length+' de '+T.filas.length+' registros · clic en encabezado para ordenar, escribe bajo el encabezado para filtrar</small></p>'+
+  '<table><tr>'+T.cols.map(c=>'<th style="cursor:pointer" onclick="ordenarTablaExcel(\''+id+'\',\''+c[0]+'\')">'+esc(c[1])+' ↕</th>').join('')+'</tr>'+
+  '<tr>'+T.cols.map(c=>'<th><input placeholder="Filtrar" value="'+esc(T.filtros[c[0]]||'')+
+   '" oninput="filtrarTablaExcel(\''+id+'\',\''+c[0]+'\',this.value)" style="width:100%;min-width:70px"></th>').join('')+'</tr>'+
+  filas.map(f=>'<tr>'+T.cols.map(c=>'<td>'+esc(f[c[0]]??'')+'</td>').join('')+'</tr>').join('')+'</table>'}
+function filtrarTablaExcel(id,col,valor){_tablasExcel[id].filtros[col]=valor;
+ const pos=document.activeElement;pintarTablaExcelId(id);
+ const inputs=$(id).querySelectorAll('input');
+ const idx=_tablasExcel[id].cols.findIndex(c=>c[0]===col);
+ if(inputs[idx]){inputs[idx].focus();inputs[idx].setSelectionRange(valor.length,valor.length)}}
+function ordenarTablaExcel(id,col){const T=_tablasExcel[id];
+ T.orden={col,dir:T.orden&&T.orden.col===col?-T.orden.dir:1};pintarTablaExcelId(id)}
 function calcMargen(){const precio=parseFloat(val('np-precio')),costo=parseFloat(val('np-costo'));
  if($('np-margen'))$('np-margen').value=(precio>0&&!isNaN(costo))?((precio-costo)/precio*100).toFixed(1)+'%':''}
 function jalarClienteFactura(){const n=parseInt(val('fac-cliente'));if(!n||!E)return;
@@ -2324,7 +2359,7 @@ function crearOrden(){post('/api/orden-compra',{proveedor_id:+val('co-proveedor'
 function altaProveedor(){post('/api/proveedor',{nombre:val('npr-nombre'),telefono:val('npr-telefono'),dias_credito:val('npr-credito')},'Proveedor guardado','compras')}
 function altaProveedor2(){post('/api/proveedor',{nombre:val('npr2-nombre'),razon_comercial:val('npr2-comercial'),rfc:val('npr2-rfc'),domicilio_fiscal:val('npr2-domfiscal'),domicilio_fisico:val('npr2-domfisico'),vendedor:val('npr2-vendedor'),telefono:val('npr2-telefono'),email:val('npr2-email'),pdf_fiscal_anexado:$('npr2-pdf').checked,dias_credito:val('npr2-credito')},'Proveedor guardado','proveedores')}
 function altaCliente(){post('/api/cliente',{nombre:val('nc-nombre'),telefono:val('nc-telefono'),limite_credito:val('nc-limite')},'Cliente guardado','fiado')}
-function altaCliente2(){post('/api/cliente',{nombre:val('nc2-nombre'),telefono:val('nc2-telefono'),email:val('nc2-email'),rfc:val('nc2-rfc'),direccion:val('nc2-direccion'),notas:val('nc2-notas'),limite_credito:val('nc2-limite')},'Cliente guardado','clientes')}
+function altaCliente2(){post('/api/cliente',{nombre:val('nc2-nombre'),apellido_paterno:val('nc2-paterno'),apellido_materno:val('nc2-materno'),direccion_fiscal:val('nc2-dirfiscal'),direccion_fisica:val('nc2-dirfisica'),codigo_postal:val('nc2-cp'),telefono:val('nc2-telefono'),email:val('nc2-email'),rfc:val('nc2-rfc'),notas:val('nc2-notas'),limite_credito:val('nc2-limite')},'Cliente guardado')}
 function altaAlmacen(){post('/api/almacen',{nombre:val('al-nombre')},'Localidad guardada','almacen')}
 function crearPedido(){post('/api/pedido',{cliente_id:val('pe-cliente')?+val('pe-cliente'):null,items:[{producto_id:+val('pe-producto'),cantidad:val('pe-cantidad')}],fecha_promesa:val('pe-fecha'),notas:val('pe-notas')},'Pedido guardado','pedidos')}
 function convertirPedido(id){post('/api/pedido/convertir',{pedido_id:id},'Pedido convertido a venta','pedidos')}
