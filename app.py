@@ -1828,28 +1828,30 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <button class="grande sec" onclick="ajustar()">Guardar conteo</button></div></div></section>
  <section id="pantalla-compras" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Orden de Compra</h2>
-  <fieldset><legend>Información básica</legend><div class="form">
-  <label>Código / Folio<input value="Automático" readonly></label>
-  <label>Estado<select id="oc-estado"><option>Generada</option><option>Recibida</option></select></label>
-  <label>Moneda<select><option>MXN $</option></select></label>
-  <label>Proveedor<select id="co-proveedor"></select></label>
-  <label>Almacén / Localidad<select id="oc-almacen"></select></label>
-  <label>Fecha<input id="oc-fecha" type="date"></label>
-  <label>Generar cuenta por pagar<select id="oc-cxp"><option>Sí</option><option>No</option></select></label>
-  <label>Descuento global %<input id="oc-desc-global" type="number" min="0" max="100" value="0" oninput="pintarDetalleOC()"></label>
-  <label>Total bruto $<input id="oc-total-bruto" readonly></label>
-  <label>Total neto $<input id="oc-total-neto" readonly></label>
-  </div><label>Glosa / Notas<input id="oc-notas" placeholder="Observaciones de la orden"></label></fieldset>
-  <fieldset><legend>Detalle</legend>
-  <div class="row"><label>Producto / NP<select id="co-producto"></select></label>
-  <label>Cantidad<input id="co-cantidad" type="number" min="0" value="1"></label>
-  <label>Precio $<input id="co-costo" type="number" min="0" step="0.50"></label>
-  <label>Descuento %<input id="oc-desc-linea" type="number" min="0" max="100" value="0"></label>
-  <button class="grande" onclick="agregarLineaOC()">+ Agregar renglón</button></div>
-  <div id="oc-detalle" style="overflow-x:auto"></div></fieldset>
+  <div class="form">
+   <label>Orden no.<input value="Automático" readonly></label>
+   <label>Estado<select id="oc-estado"><option>Ordenado</option><option>Recibida</option></select></label>
+   <label>Proveedor<select id="co-proveedor"></select></label>
+   <label>Importe $<input id="oc-total-neto" readonly value="0.00"></label>
+   <label>Fecha<input id="oc-fecha" type="date"></label>
+   <label>Recepción requerida<input id="oc-recepcion" type="date"></label>
+   <label>Ordenado por<input id="oc-ordenado" placeholder="Nombre"></label>
+   <label>Almacén<select id="oc-almacen"></select></label>
+   <label>Generar cuenta por pagar<select id="oc-cxp"><option>Sí</option><option>No</option></select></label>
+  </div>
+  <label>Comentarios<input id="oc-notas" placeholder="Comentarios de la orden"></label>
+  <div class="row" style="align-items:end">
+   <label style="flex:0 0 auto">Cantidad<input id="co-cantidad" type="number" min="1" value="1" style="width:8ch"></label>
+   <label style="flex:1">Código de barras o NP<input id="oc-buscar" placeholder="Escanea o escribe y presiona Enter"
+    oninput="sugerenciasCaptura('oc')" onkeydown="if(event.key==='Enter'){event.preventDefault();escanearCaptura('oc')}"></label>
+   <label style="flex:0 0 auto">Costo unitario $<input id="co-costo" type="number" min="0" step="0.50" style="width:12ch"></label>
+  </div>
+  <div id="oc-sugerencias" class="sugerencias"></div>
+  <div id="oc-detalle" style="overflow-x:auto;margin-top:10px"></div>
   <div class="row" style="justify-content:flex-end">
-  <button class="grande sec" onclick="cancelarOC()">Cancelar</button>
-  <button class="grande" onclick="aceptarOC()">Aceptar orden</button></div>
+   <button class="grande" onclick="aceptarOC()">OK</button>
+   <button class="grande sec" onclick="aceptarOC()">OK y Nuevo</button>
+   <button class="grande sec" onclick="cancelarOC()">Cancela</button></div>
   <h3>Hay que pedir</h3><div id="compras"></div>
   <h3>Dar de alta proveedor</h3><div class="form">
   <label>Nombre*<input id="npr-nombre"></label><label>Teléfono<input id="npr-telefono"></label>
@@ -1869,21 +1871,28 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <div id="pedidos"></div></div></section>
  <section id="pantalla-pedido-nuevo" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Capturar pedido</h2>
-  <fieldset><legend>Información básica</legend><div class="form">
-  <label>ID de cliente<select id="pe-cliente"></select></label>
-  <label>Repartidor<input id="pe-repartidor" placeholder="Nombre del repartidor"></label>
-  <label>Cambio con el que pagará $<input id="pe-pagara" type="number" min="0" oninput="pintarPedido()"></label>
-  <label>Cambio a dar $<input id="pe-cambio" readonly></label>
-  <label>Fecha promesa<input id="pe-fecha" type="date"></label>
-  <label>Notas<input id="pe-notas" placeholder="Ej. pedido por WhatsApp"></label></div></fieldset>
-  <fieldset><legend>Detalle · igual que Ventas, varios productos</legend>
-  <div class="row"><label>Producto / NP<select id="pe-producto"></select></label>
-  <label>Cantidad<input id="pe-cantidad" type="number" min="1" value="1"></label>
-  <button class="grande" onclick="agregarLineaPedido()">+ Agregar producto</button></div>
-  <div id="pe-detalle" style="overflow-x:auto"></div></fieldset>
-  <div class="row" style="justify-content:flex-end">
-  <button class="grande sec" onclick="cancelarPedido()">Cancelar</button>
-  <button class="grande" onclick="crearPedido()">Aceptar pedido y dar salida de almacén</button></div>
+  <div class="row"><label>ID de cliente<select id="pe-cliente"></select></label>
+  <label>Repartidor<input id="pe-repartidor" placeholder="Nombre"></label></div>
+  <div class="pos"><div class="cuenta-ticket">
+   <h3 style="text-align:center;margin:0">Cuenta del pedido</h3>
+   <p style="text-align:center;margin:2px 0 10px">--------------------------------</p>
+   <div id="pe-detalle" style="font-family:ui-monospace,monospace"></div>
+   <p style="text-align:center">--------------------------------</p>
+   <p>Suma de productos: <b id="pe-suma">0</b></p>
+   <p class="total">Precio total: <span id="pe-total">$0.00</span></p>
+   <div style="display:flex;gap:8px;align-items:end;margin-top:12px">
+    <label style="flex:0 0 auto">Cantidad<input id="pe-cantidad" type="number" min="1" value="1" style="width:7ch;text-align:center"></label>
+    <label style="flex:1">Código de barras o NP<input id="pe-buscar" placeholder="Escanea o escribe y presiona Enter"
+     oninput="sugerenciasCaptura('pe')" onkeydown="if(event.key==='Enter'){event.preventDefault();escanearCaptura('pe')}"></label>
+   </div></div>
+   <div class="resultado-cobro"><h3>Resultado del pedido</h3>
+    <label>Cambio con el que pagará $<input id="pe-pagara" type="number" min="0" oninput="pintarPedido()"></label>
+    <p>Cambio a dar: <b id="pe-cambio">$0.00</b></p>
+    <label>Fecha promesa<input id="pe-fecha" type="date"></label>
+    <label>Notas<input id="pe-notas" placeholder="Ej. pedido por WhatsApp"></label>
+    <div class="row"><button class="grande sec" onclick="cancelarPedido()">Cancelar</button>
+    <button class="grande" onclick="crearPedido()">Aceptar pedido</button></div></div></div>
+  <h3>Sugerencias</h3><div id="pe-sugerencias" class="sugerencias"></div>
   </div></section>
  <section id="pantalla-clientes-consulta" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Consulta de clientes</h2><div id="clientes-tabla"></div></div></section>
@@ -2422,19 +2431,14 @@ function agregarLineaOC(){const id=+val('co-producto'),cant=parseFloat(val('co-c
  pintarDetalleOC()}
 function quitarLineaOC(i){_lineasOC.splice(i,1);pintarDetalleOC()}
 function pintarDetalleOC(){const el=$('oc-detalle');if(!el)return;
- const bruto=_lineasOC.reduce((a,l)=>a+l.cantidad*l.precio*(1-l.desc/100),0);
- const dg=parseFloat(val('oc-desc-global'))||0;
- if($('oc-total-bruto'))$('oc-total-bruto').value=bruto.toFixed(2);
- if($('oc-total-neto'))$('oc-total-neto').value=(bruto*(1-dg/100)).toFixed(2);
- el.innerHTML='<table><tr><th>Item</th><th>NP</th><th>Producto</th><th>Cantidad</th>'+
-  '<th>Precio $</th><th>Descuento %</th><th>Precio total $</th><th></th></tr>'+
-  _lineasOC.map((l,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(l.sku)+'</td><td>'+esc(l.nombre)+
-   '</td><td>'+l.cantidad+'</td><td>'+l.precio.toFixed(2)+'</td><td>'+l.desc+'</td><td>'+
-   (l.cantidad*l.precio*(1-l.desc/100)).toFixed(2)+'</td>'+
-   '<td><button onclick="quitarLineaOC('+i+')">Quitar</button></td></tr>').join('')+
-  '<tr><td colspan="3"><b>TOTALES</b></td><td><b>'+
-  _lineasOC.reduce((a,l)=>a+l.cantidad,0)+'</b></td><td></td><td></td><td><b>'+
-  bruto.toFixed(2)+'</b></td><td></td></tr></table>'}
+ const total=_lineasOC.reduce((a,l)=>a+l.cantidad*l.precio,0);
+ if($('oc-total-neto'))$('oc-total-neto').value=total.toFixed(2);
+ el.innerHTML='<table><tr><th>Cantidad</th><th>Item Proveedor / NP</th><th>Descripción</th>'+
+  '<th>Costo Unit $</th><th>Importe $</th><th></th></tr>'+
+  _lineasOC.map((l,i)=>'<tr><td>'+l.cantidad+'</td><td>'+esc(l.sku)+'</td><td>'+
+   esc(l.nombre)+'</td><td>'+l.precio.toFixed(2)+'</td><td>'+
+   (l.cantidad*l.precio).toFixed(2)+'</td><td><button onclick="quitarLineaOC('+i+
+   ')">Quitar</button></td></tr>').join('')+'</table>'}
 function cancelarOC(){_lineasOC=[];pintarDetalleOC();volverAtras()}
 async function aceptarOC(){if(!_lineasOC.length){toast('Agrega al menos un renglón al detalle');return}
  const recibida=$('oc-estado').value==='Recibida';
@@ -2456,6 +2460,31 @@ function altaCliente2(){const oblig=[['nc2-nombre','Nombre'],['nc2-paterno','Ape
  if(faltan.length){toast('Faltan campos obligatorios: '+faltan.join(', '));return}
  post('/api/cliente',{nombre:val('nc2-nombre'),apellido_paterno:val('nc2-paterno'),apellido_materno:val('nc2-materno'),direccion_fiscal:val('nc2-dirfiscal'),direccion_fisica:val('nc2-dirfisica'),codigo_postal:val('nc2-cp'),telefono:val('nc2-telefono'),email:val('nc2-email'),rfc:val('nc2-rfc'),notas:val('nc2-notas'),limite_credito:val('nc2-limite')},'Cliente guardado')}
 function altaAlmacen(){post('/api/almacen',{nombre:val('al-nombre')},'Localidad guardada','almacen')}
+function sugerenciasCaptura(tipo){const q=val(tipo+'-buscar').toLowerCase();
+ const el=$(tipo+'-sugerencias');if(!el)return;
+ if(!q){el.innerHTML='Escanea un código o escribe para ver sugerencias.';return}
+ const filas=E.productos.filter(x=>x.nombre.toLowerCase().includes(q)||
+  String(x.sku).toLowerCase().includes(q)).slice(0,8);
+ el.innerHTML=filas.length?filas.map(x=>'<div class="sugerencia"><div><b>'+esc(x.nombre)+
+  '</b><br><small>'+esc(x.sku)+' · '+pesos(x.precio_centavos)+' · Existencias: '+
+  x.existencia+'</small></div><button class="grande chico" onclick="agregarCaptura(\''+
+  tipo+'\','+x.id+')">Agregar</button></div>').join(''):'Sin coincidencias.'}
+function escanearCaptura(tipo){const q=val(tipo+'-buscar').trim().toLowerCase();
+ const x=E.productos.find(p=>String(p.sku).toLowerCase()===q)||
+  E.productos.find(p=>p.nombre.toLowerCase().includes(q));
+ if(!x){toast('Producto no encontrado');return}agregarCaptura(tipo,x.id);
+ $(tipo+'-buscar').value='';sugerenciasCaptura(tipo)}
+function agregarCaptura(tipo,id){const prod=E.productos.find(x=>x.id===id);if(!prod)return;
+ if(tipo==='pe'){const cant=parseFloat(val('pe-cantidad'))||1;
+  const ya=_lineasPedido.filter(l=>l.producto_id===id).reduce((a,l)=>a+l.cantidad,0);
+  if(ya+cant>prod.existencia){toast('Solo hay '+prod.existencia+' en existencia');return}
+  _lineasPedido.push({producto_id:id,nombre:prod.nombre,sku:prod.sku,cantidad:cant,
+   precio:(prod.precio_centavos||0)/100});pintarPedido()}
+ else{const cant=parseFloat(val('co-cantidad'))||1;
+  const costo=parseFloat(val('co-costo'))||((prod.costo_centavos||0)/100);
+  _lineasOC.push({producto_id:id,nombre:prod.nombre,sku:prod.sku,cantidad:cant,
+   precio:costo,desc:0});pintarDetalleOC()}}
+
 let _lineasPedido=[];
 function agregarLineaPedido(){const id=+val('pe-producto'),cant=parseFloat(val('pe-cantidad'))||0;
  const prod=E.productos.find(x=>x.id===id);
@@ -2467,16 +2496,13 @@ function quitarLineaPedido(i){_lineasPedido.splice(i,1);pintarPedido()}
 function pintarPedido(){const el=$('pe-detalle');if(!el)return;
  const total=_lineasPedido.reduce((a,l)=>a+l.cantidad*l.precio,0);
  const pagara=parseFloat(val('pe-pagara'))||0;
- if($('pe-cambio'))$('pe-cambio').value=pagara?Math.max(0,pagara-total).toFixed(2):'';
- el.innerHTML='<table><tr><th>Item</th><th>NP</th><th>Producto</th><th>Cantidad</th>'+
-  '<th>Precio $</th><th>Total $</th><th></th></tr>'+
-  _lineasPedido.map((l,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(l.sku)+'</td><td>'+esc(l.nombre)+
-   '</td><td>'+l.cantidad+'</td><td>'+l.precio.toFixed(2)+'</td><td>'+
-   (l.cantidad*l.precio).toFixed(2)+'</td><td><button onclick="quitarLineaPedido('+i+
-   ')">Quitar</button></td></tr>').join('')+
-  '<tr><td colspan="3"><b>TOTALES</b></td><td><b>'+
-  _lineasPedido.reduce((a,l)=>a+l.cantidad,0)+'</b></td><td></td><td><b>'+
-  total.toFixed(2)+'</b></td><td></td></tr></table>'}
+ if($('pe-cambio'))$('pe-cambio').textContent='$'+(pagara?Math.max(0,pagara-total):0).toFixed(2);
+ if($('pe-suma'))$('pe-suma').textContent=_lineasPedido.reduce((a,l)=>a+l.cantidad,0);
+ if($('pe-total'))$('pe-total').textContent='$'+total.toFixed(2);
+ el.innerHTML=_lineasPedido.length?_lineasPedido.map((l,i)=>'<p>'+l.cantidad+' x '+
+  esc(l.nombre)+' · $'+(l.cantidad*l.precio).toFixed(2)+
+  ' <button onclick="quitarLineaPedido('+i+')">Quitar</button></p>').join('')
+  :'<p>Escanea el primer producto para empezar.</p>'}
 function cancelarPedido(){_lineasPedido=[];pintarPedido();volverAtras()}
 function barras(titulo,filas){const max=Math.max(1,...filas.map(f=>Math.abs(f.valor)));
  return '<h3>'+esc(titulo)+'</h3>'+filas.map(f=>'<div class="barra-fila"><span>'+esc(f.etiqueta)+
