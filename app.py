@@ -1680,11 +1680,11 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
 <main><button id="btn-inicio" class="volver" style="position:fixed;right:16px;bottom:16px;z-index:50" onclick="ir('menu')">⌂ Menú principal</button>
  <section id="pantalla-menu"><div class="menu">
-   <button class="tile" onclick="ir('ventas')">1 · Vender</button>
-   <button class="tile" onclick="ir('consultar')">2 · Consultar</button>
-   <button class="tile" onclick="ir('altas')">3 · Altas</button>
-   <button class="tile" onclick="ir('crm')">4 · CRM clientes</button>
-   <button class="tile" onclick="ir('inventarios')">5 · Inventarios</button>
+   <button class="tile" onclick="abrirSeccion('ventas')">1 · Ventas</button>
+   <button class="tile" onclick="abrirSeccion('proveedores')">2 · Proveedores</button>
+   <button class="tile" onclick="abrirSeccion('inventario')">3 · Inventario</button>
+   <button class="tile" onclick="abrirSeccion('contabilidad')">4 · Contabilidad</button>
+   <button class="tile" onclick="abrirSeccion('reportes')">5 · Reportes</button>
   </div>
   <div class="panel"><h2>Hoy en tu tienda</h2><div id="resumen-hoy"></div>
   <h3>Actividades diarias pendientes</h3><div id="actividades-checklist"></div>
@@ -1743,6 +1743,13 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
     <button class="grande sec" onclick="cotizarOtraVez()">Cotizar nuevamente</button>
     <button class="grande sec" onclick="cerrarCotizar()">Continuar</button></div>
    </div></div></section>
+ <section id="pantalla-seccion" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
+  <div class="panel"><h2 id="seccion-titulo"></h2><div class="menu" id="seccion-botones"></div></div></section>
+ <section id="pantalla-tabla" class="oculto"><button class="volver" id="tabla-volver" onclick="ir('menu')">◀ Volver</button>
+  <div class="panel"><h2 id="tabla-titulo"></h2>
+  <label>Filtrar tabla<input id="tabla-filtro" placeholder="Escribe para filtrar, como en Excel" oninput="pintarTablaExcel()"></label>
+  <button class="grande" onclick="ir('altas')">Dar de alta SKU / NP</button>
+  <div id="tabla-excel" style="overflow-x:auto;margin-top:12px"></div></div></section>
  <section id="pantalla-crm" class="oculto"><button class="volver" onclick="ir('menu')">◀ Volver</button>
   <div class="panel"><h2>CRM · Clientes y su valor para la tienda</h2>
   <div id="crm-kpis"></div>
@@ -2095,6 +2102,72 @@ function pintarInventarios(){const el=$('inv-tabla');if(!el||!E.inventario)retur
    '</td><td style="color:'+color+';font-weight:800">'+p.existencia+' '+esc(p.unidad||'')+
    '</td><td>'+pesos(p.valor_centavos)+'</td><td>'+p.vendido_30d+'</td><td>'+
    (dias===null?'—':dias)+'</td><td>'+esc(p.proxima_caducidad||'—')+'</td></tr>'}).join('')+'</table>'}
+
+const SECCIONES={
+ ventas:{titulo:'Ventas',botones:[
+  ['Vender',()=>ir('ventas')],
+  ['Ventas del día',()=>mostrarTabla('Ventas del día','ventas',E.ventas_recientes,
+    [['folio','Folio'],['total_centavos','Total centavos'],['estado','Estado'],['creado_en','Fecha']])],
+  ['Dar de alta cliente',()=>ir('clientes-alta')],
+  ['CRM clientes',()=>ir('crm')]]},
+ proveedores:{titulo:'Proveedores',botones:[
+  ['Compras',()=>mostrarTabla('Compras','proveedores',E.compras,
+    [['id','ID'],['proveedor','Proveedor'],['total_centavos','Total centavos'],['estado','Estado']])],
+  ['Dar de alta proveedor',()=>ir('proveedores')],
+  ['Órdenes pendientes',()=>mostrarTabla('Órdenes pendientes','proveedores',
+    (E.pedidos||[]).filter(x=>x.estado==='pendiente'),
+    [['folio','Folio'],['cliente','Cliente'],['total_centavos','Total centavos'],['fecha_promesa','Fecha promesa']])],
+  ['Dar de alta orden de compra',()=>ir('compras')],
+  ['Reporte de MRP',()=>mostrarTabla('Reporte de MRP · Qué pedir','proveedores',E.alertas,
+    [['sku','NP / SKU'],['nombre','Producto'],['existencia','Existencia'],['punto_reorden','Punto de reorden']])]]},
+ inventario:{titulo:'Inventario',botones:[
+  ['ALTAS · Dar de alta NP y localidad',()=>ir('altas')],
+  ['Ingreso',()=>ir('almacen')],
+  ['Reporte de inventario',()=>ir('inventarios')],
+  ['Caducidades',()=>mostrarTabla('Caducidades próximas','inventario',
+    (E.inventario||[]).filter(x=>x.proxima_caducidad),
+    [['sku','NP / SKU'],['nombre','Producto'],['existencia','Existencia'],['proxima_caducidad','Caduca']])],
+  ['Consignas',()=>mostrarTabla('Consignas y fiado por cobrar','inventario',E.fiado,
+    [['cliente','Cliente'],['saldo_centavos','Saldo centavos'],['fecha_vencimiento','Vence']])]]},
+ contabilidad:{titulo:'Contabilidad',botones:[
+  ['Pagos por pagar',()=>mostrarTabla('Pagos por pagar','contabilidad',E.cuentas_pagar,
+    [['proveedor','Proveedor'],['saldo_centavos','Saldo centavos'],['fecha_vencimiento','Vence']])],
+  ['Pagos por cobrar',()=>mostrarTabla('Pagos por cobrar','contabilidad',E.fiado,
+    [['cliente','Cliente'],['saldo_centavos','Saldo centavos'],['fecha_vencimiento','Vence']])],
+  ['Estadísticas',()=>ir('metricas')],
+  ['Caja',()=>ir('caja')]]},
+ reportes:{titulo:'Reportes',botones:[
+  ['Almacén',()=>ir('almacen')],
+  ['Inventario',()=>ir('inventarios')],
+  ['Actividades de caja',()=>mostrarTabla('Actividades','reportes',E.actividades,
+    [['folio','Folio'],['descripcion','Actividad'],['frecuencia_etiqueta','Frecuencia'],['proxima_vez','Próxima vez']])],
+  ['Ventas del día',()=>mostrarTabla('Ventas del día','reportes',E.ventas_recientes,
+    [['folio','Folio'],['total_centavos','Total centavos'],['estado','Estado'],['creado_en','Fecha']])],
+  ['Caducidades',()=>mostrarTabla('Caducidades próximas','reportes',
+    (E.inventario||[]).filter(x=>x.proxima_caducidad),
+    [['sku','NP / SKU'],['nombre','Producto'],['existencia','Existencia'],['proxima_caducidad','Caduca']])],
+  ['NP caducados o con mayor tiempo en inventario',()=>mostrarTabla(
+    'NP con mayor tiempo en inventario','reportes',
+    [...(E.inventario||[])].sort((a,b)=>a.vendido_30d-b.vendido_30d),
+    [['sku','NP / SKU'],['nombre','Producto'],['existencia','Existencia'],['vendido_30d','Vendido 30d'],['proxima_caducidad','Caduca']])],
+  ['Consultar todo',()=>ir('consultar')]]}};
+let _tablaActual={filas:[],cols:[]};
+function abrirSeccion(clave){const s=SECCIONES[clave];if(!s)return;
+ $('seccion-titulo').textContent=s.titulo;
+ $('seccion-botones').innerHTML='';
+ s.botones.forEach(([texto,accion])=>{const b=document.createElement('button');
+  b.className='tile';b.textContent=texto;b.onclick=accion;
+  $('seccion-botones').appendChild(b)});
+ ir('seccion')}
+function mostrarTabla(titulo,seccion,filas,cols){
+ _tablaActual={filas:filas||[],cols};
+ $('tabla-titulo').textContent=titulo;$('tabla-filtro').value='';
+ $('tabla-volver').onclick=()=>abrirSeccion(seccion);
+ ir('tabla');pintarTablaExcel()}
+function pintarTablaExcel(){const q=($('tabla-filtro').value||'').toLowerCase();
+ const filas=_tablaActual.filas.filter(f=>!q||_tablaActual.cols.some(
+  c=>String(f[c[0]]??'').toLowerCase().includes(q)));
+ tablaExcel('tabla-excel',filas,_tablaActual.cols)}
 
 async function cargarActividadesEjemplo(){
  const r=await fetch('/api/actividad/ejemplo',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
