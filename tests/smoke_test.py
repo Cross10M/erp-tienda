@@ -59,6 +59,17 @@ try:
     s, _ = req("POST", "/api/venta", {"items": [{"producto_id": 1, "cantidad": 99999}],
                                       "forma": "efectivo", "recibido_centavos": 99999999})
     assert s == 400, f"Venta sin existencias no bloqueo: {s}"
+    # Duplicados: dos renglones que sumados superan existencias bloquean
+    prod = next(p for p in estado["productos"] if p.get("existencia", 0) >= 2)
+    ex = prod["existencia"]
+    s, _ = req("POST", "/api/venta", {"items": [{"producto_id": prod["id"], "cantidad": ex},
+                                                {"producto_id": prod["id"], "cantidad": ex}],
+                                      "forma": "efectivo", "recibido_centavos": 99999999})
+    assert s == 400, f"Duplicados que suman {2*ex} con existencia {ex} no bloquearon: {s}"
+    s, d = req("POST", "/api/venta", {"items": [{"producto_id": prod["id"], "cantidad": 1},
+                                                {"producto_id": prod["id"], "cantidad": 1}],
+                                      "forma": "efectivo", "recibido_centavos": 99999999})
+    assert s == 200, f"Duplicados 1+1 debieron cerrar: {s} {d}"
     # Ruta de codigo de barras (P0-2)
     s, _ = req("GET", "/api/codigo/0000000000000")
     assert s == 200, f"/api/codigo fallo: {s}"

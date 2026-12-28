@@ -444,6 +444,15 @@ def registrar_venta(items, forma, pin_gerente=None, recibido_centavos=0):
         folio = con.execute("SELECT COALESCE(MAX(folio),0)+1 FROM ventas WHERE negocio_id=?", (NEGOCIO,)).fetchone()[0]
         total = 0; subtotal_lista = 0; descuento_total = 0
         lineas = []
+        # Renglones duplicados del mismo producto se suman antes de
+        # comparar contra existencias (2+2 con existencia 2 bloquea)
+        cantidades = {}
+        for it in items:
+            cant_it = float(it["cantidad"])
+            if cant_it != cant_it or cant_it in (float("inf"), float("-inf")) or cant_it <= 0:
+                raise ValueError("Cantidad inválida")
+            cantidades[it["producto_id"]] = cantidades.get(it["producto_id"], 0) + cant_it
+        items = [{"producto_id": pid, "cantidad": cant} for pid, cant in cantidades.items()]
         for it in items:
             p = con.execute("SELECT id,nombre,precio_centavos,costo_centavos FROM productos WHERE id=? AND negocio_id=? AND activo=1",
                             (it["producto_id"], NEGOCIO)).fetchone()
@@ -2720,14 +2729,14 @@ function pintarCuenta(){let t=0,n=0,html='';for(const[id,c]of Object.entries(cue
  $('cuenta').innerHTML=html||'<p>Escanea el primer producto para empezar.</p>';
  $('total').textContent=pesos(t);if($('suma-productos'))$('suma-productos').textContent=n;
  validarCobro()}
-function quitar(id){delete cuenta[id];pintarCuenta()}
+function quitar(id){delete cuenta[id];pintarCuenta();pintarProductos()}
 function existenciaDe(id){const p=E.productos.find(x=>x.id==id);return p?Number(p.existencia||0):0}
 function puedeAgregar(id,cant){const enCuenta=cuenta[id]||0;const exist=existenciaDe(id);
  if(enCuenta+cant>exist){const p=E.productos.find(x=>x.id==id);
   toast('Sin existencias suficientes de '+(p?p.nombre:'ese producto')+': hay '+exist+' y ya llevas '+enCuenta+' en la cuenta');
   return false}
  return true}
-function cambiarCant(id,d){if(d>0&&!puedeAgregar(id,d))return;cuenta[id]=(cuenta[id]||0)+d;if(cuenta[id]<=0)delete cuenta[id];pintarCuenta()}
+function cambiarCant(id,d){if(d>0&&!puedeAgregar(id,d))return;cuenta[id]=(cuenta[id]||0)+d;if(cuenta[id]<=0)delete cuenta[id];pintarCuenta();pintarProductos()}
 function validarCobro(){const t=Object.entries(cuenta).reduce((a,[id,c])=>{const p=E.productos.find(x=>x.id==id);return a+(p?c*(p.precio_final_centavos??p.precio_centavos):0)},0)/100;
  const rec=parseFloat(val('efectivo-recibido'))||0;
  if($('btn-efectivo'))$('btn-efectivo').disabled=!Object.keys(cuenta).length}
@@ -2816,7 +2825,9 @@ async function consultarCodigo(){const c=val('cat-codigo').trim();if(!c)return;
    <p>Fuente: ${d.fuente}${d.sku?' · SKU local '+d.sku:''}</p>
    <p>Para venderlo solo falta darlo de alta con precio y costo en Productos.</p>`
   :`<p>${d.mensaje}</p>`}
-function cantidadValida(){let c=parseFloat(val('entrada-cantidad'))||1;
+function cantidadValida(){const txt=val('entrada-cantidad').trim();
+ let c=txt===''?1:parseFloat(txt);
+ if(!isFinite(c)||c<=0){alert('Candado: la cantidad debe ser mayor que cero.');return null}
  if(c>1000){alert('Candado: máximo 1000 piezas por captura.');return null}
  if(c>10&&!confirm('Vas a registrar '+c+' piezas. ¿Es correcto?'))return null;return c}
 function agregarConCantidad(id){const cant=cantidadValida();if(cant===null)return;
