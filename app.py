@@ -1890,6 +1890,12 @@ tr:nth-child(even) td{background:#f9fafb!important}
 .pos-sugerencias{grid-column:1}
 .resultado-cobro{grid-column:2;grid-row:1/span 2}
 @media(max-width:800px){.pos{grid-template-columns:1fr}.resultado-cobro{grid-column:1;grid-row:auto}}
+
+/* Panel Minitab 2x2 compacto */
+.minitab{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:640px;overflow:auto}
+.minitab .panel{padding:8px}
+.minitab svg{width:100%;height:220px}
+@media(max-width:800px){.minitab{grid-template-columns:1fr}}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -2796,7 +2802,7 @@ function estadisticasVentasDia2(){ir('tabla');
   (mvp?'<p><b>Producto MVP:</b> '+esc(mvp.nombre)+' · '+mvp.unidades_vendidas+' unidades</p>':'')+
   graficaSVG('Horas de mayor venta','Hora del día','Ventas $',[{nombre:'Ventas',color:'#00e5ff',valores:Object.entries(porHora).sort().map(([,v])=>v/100)}],Object.entries(porHora).sort().map(([h])=>h+':00'))+
   graficaSVG('Tendencia de ventas','Fecha','Ventas $',[{nombre:'Ventas',color:'#ff2ea6',valores:Object.entries(porDia).sort().slice(-14).map(([,v])=>v/100)}],Object.entries(porDia).sort().slice(-14).map(([d])=>d))+
-  graficaSVG('Cantidad de pedidos por hora','Hora del día','Pedidos',
+  panelMinitabVentas(ventas)+graficaSVG('Cantidad de pedidos por hora','Hora del día','Pedidos',
    [{nombre:'Pedidos',color:'#7ab648',valores:Object.entries(pedidosHora).sort().map(([,v])=>v)}],
    Object.entries(pedidosHora).sort().map(([h])=>h+':00'))+
   graficaSVG('Comparativa días de la semana','Día','Ventas $',
@@ -2946,6 +2952,34 @@ function tipoCaptura(q){q=(q||'').trim();
  if(/^\d{8,14}$/.test(q))return 'Código de barras';
  if(/^NP-/i.test(q))return 'SKU / NP local';
  return 'Texto / nombre'}
+
+function panelMinitabVentas(ventas){
+ const totales=ventas.map(v=>v.total_centavos/100);
+ const prom=totales.reduce((a,b)=>a+b,0)/(totales.length||1);
+ const residuos=totales.map(x=>x-prom);
+ const orden=residuos.map((y,i)=>[i+1,y]);
+ const hist={};residuos.forEach(r=>{const b=Math.round(r/50)*50;hist[b]=(hist[b]||0)+1});
+ const punto=(x,y,c)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="'+(c||'#dc2626')+'"/>';
+ const esc=(vals,w)=>{const mn=Math.min(...vals,0),mx=Math.max(...vals,1);
+  return v=>20+(v-mn)/(mx-mn||1)*(w-40)};
+ const ex=esc(residuos,300),ey=esc(residuos,180);
+ const vsOrden=orden.map(([i,y])=>punto(20+i*(260/Math.max(orden.length,1)),200-ey(y))).join('');
+ const vsAjuste=totales.map((x,i)=>punto(ex(residuos[i]),200-ey(residuos[i]))).join('');
+ const normal=[...residuos].sort((a,b)=>a-b).map((r,i)=>punto(ex(r),190-i*(160/Math.max(residuos.length,1)),'#2563eb')).join('');
+ const barras=Object.entries(hist).sort().map(([b,n],i)=>
+  '<rect x="'+(30+i*45)+'" y="'+(190-n*18)+'" width="36" height="'+(n*18)+'" fill="#9ca3af" stroke="#111827"/>').join('');
+ const marco=(titulo,contenido,ejex,ejey)=>'<div class="panel"><h3>'+titulo+'</h3>'+
+  '<svg viewBox="0 0 300 220" style="background:#fff">'+contenido+
+  '<text x="150" y="215" text-anchor="middle" font-size="11">'+ejex+'</text>'+
+  '<text x="12" y="110" transform="rotate(-90 12 110)" text-anchor="middle" font-size="11">'+ejey+'</text></svg></div>';
+ return '<h3>Panel estadístico tipo Minitab · Ventas</h3><div class="minitab">'+
+  marco('Probabilidad normal',normal,'Residuo $','Porcentaje')+
+  marco('Residuos vs ajuste',vsAjuste,'Valor ajustado $','Residuo $')+
+  marco('Histograma',barras,'Residuo $','Frecuencia')+
+  marco('Residuos vs orden',vsOrden,'Orden de observación','Residuo $')+'</div>'+
+  '<p><b>Bueno:</b> puntos sobre la diagonal y residuos cerca de cero, ventas estables. '+
+  '<b>Malo:</b> residuos lejos de cero o histograma cargado a un lado, días atípicos por revisar. '+
+  '<b>Estándar:</b> promedio $'+prom.toFixed(2)+' por venta, la referencia contra la que se mide cada residuo.</p>'}
 
 let _lineasPedido=[];
 function agregarLineaPedido(){const id=+val('pe-producto'),cant=parseFloat(val('pe-cantidad'))||0;
