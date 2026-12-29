@@ -1901,11 +1901,13 @@ tr:nth-child(even) td{background:#f9fafb!important}
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
 <main><button id="btn-inicio" class="volver" style="position:fixed;right:16px;bottom:16px;z-index:50" onclick="ir('menu')">⌂ Menú principal</button>
  <section id="pantalla-menu"><div class="menu">
+   <button class="tile" onclick="ir('caja')">Login · Abrir caja o turno</button>
+   <button class="tile" onclick="ir('configuraciones')">Cambiar de usuario</button>
    <button class="tile" onclick="abrirSeccion('ventas')">1 · Ventas</button>
    <button class="tile" onclick="abrirSeccion('proveedores')">2 · Proveedores</button>
    <button class="tile" onclick="abrirSeccion('inventario')">3 · Inventario</button>
-   <button class="tile" onclick="abrirSeccion('contabilidad')">4 · Contabilidad</button>
-   <button class="tile" onclick="abrirSeccion('reportes')">5 · Reportes</button>
+   <button class="tile" onclick="abrirSeccion('contabilidad')">4 · Finanzas</button>
+   <button class="tile" onclick="abrirSeccion('reportes')">5 · Administración</button>
    <button class="tile" onclick="alternarSkin()">Skin: Cyberpunk / Formal XP / Age of Empires</button>
   </div>
   <div class="panel"><h2>Hoy en tu tienda</h2><div id="resumen-hoy"></div>
@@ -2446,14 +2448,14 @@ const SECCIONES={
    ['Consignas',()=>mostrarTabla('Consignas y fiado por cobrar','inventario',E.fiado,
     [['cliente','Cliente'],['saldo_centavos','Saldo $'],['fecha_vencimiento','Vence']])]]],
   ['Estadísticas',[['Valor, rotación y cobertura',()=>ir('inventarios')]]]]},
- contabilidad:{titulo:'Contabilidad',grupos:[
+ contabilidad:{titulo:'Finanzas',grupos:[
   ['Captura',[['Caja · registrar movimiento',()=>ir('caja')]]],
   ['Consulta',[['Pagos por pagar',()=>mostrarTabla('Pagos por pagar','contabilidad',E.cuentas_pagar,
     [['proveedor','Proveedor'],['saldo_centavos','Saldo $'],['fecha_vencimiento','Vence']])],
    ['Pagos por cobrar',()=>mostrarTabla('Pagos por cobrar','contabilidad',E.fiado,
     [['cliente','Cliente'],['saldo_centavos','Saldo $'],['fecha_vencimiento','Vence']])]]],
   ['Estadísticas',[['Estadísticas del negocio',()=>ir('metricas')]]]]},
- reportes:{titulo:'Reportes',grupos:[
+ reportes:{titulo:'Administración',grupos:[
   ['Captura',[['Dar de alta SKU / NP',()=>{ir('altas');verAlta('producto')}]]],
   ['Consulta',[['Almacén',()=>ir('almacen')],['Inventario',()=>ir('inventarios')],
    ['Actividades de caja',()=>mostrarTabla('Actividades','reportes',E.actividades,
