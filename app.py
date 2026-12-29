@@ -10,6 +10,7 @@ import json, os, sqlite3, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
+import bom
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE, "erp-tienda.db")
 NEGOCIO = 1
@@ -776,7 +777,7 @@ def ajuste_inventario(d):
         con.execute("BEGIN")
         actual=con.execute("SELECT COALESCE(SUM(cantidad),0) FROM inventario WHERE producto_id=?",(pid,)).fetchone()[0]
         dif=nueva-actual
-        con.execute("INSERT INTO inventario (producto_id,almacen_id,lote,cantidad) VALUES (?,1,'',?) ON CONFLICT(producto_id,almacen_id,lote) DO UPDATE SET cantidad=excluded.cantidad",(pid,nueva))
+        con.execute("INSERT INTO inventario (producto_id,almacen_id,lote,cantidad) VALUES (?,1,'',?) ON CONFLICT(producto_id,almacen_id,lote) DO UPDATE SET cantidad=cantidad+excluded.cantidad",(pid,dif))
         con.execute("""INSERT INTO movimientos_inventario (uuid,negocio_id,producto_id,almacen_id,tipo,cantidad,referencia_tipo,usuario_id,motivo)
                        VALUES (?,?,?,?, 'ajuste', ?, 'conteo', 1, ?)""",
                     (str(uuid.uuid4()),NEGOCIO,pid,1,dif,(d.get("motivo") or "Conteo físico")))
@@ -1769,6 +1770,36 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
 .btn-agregar:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #00e5ff}
 .existencia-ok{color:#00e5ff}
 .existencia-cero{color:#ff2e9a}
+
+/* Skin Formal: neutraliza TODA la tematica cyberpunk, sin excepciones */
+body[data-skin="formal"]{background:#f1f5f9!important;background-image:none!important;color:#1e293b!important}
+body[data-skin="formal"] *{text-shadow:none!important;box-shadow:none!important}
+body[data-skin="formal"] .panel,body[data-skin="formal"] .tile,
+body[data-skin="formal"] .cuenta-ticket,body[data-skin="formal"] .resultado-cobro,
+body[data-skin="formal"] .sugerencias,body[data-skin="formal"] fieldset{
+ background:#ffffff!important;color:#1e293b!important;border:1px solid #cbd5e1!important}
+body[data-skin="formal"] h1,body[data-skin="formal"] h2,body[data-skin="formal"] h3,
+body[data-skin="formal"] label,body[data-skin="formal"] p,body[data-skin="formal"] span,
+body[data-skin="formal"] td,body[data-skin="formal"] th,body[data-skin="formal"] legend{
+ color:#1e293b!important}
+body[data-skin="formal"] th{background:#e2e8f0!important;border-color:#cbd5e1!important}
+body[data-skin="formal"] td{border-color:#e2e8f0!important}
+body[data-skin="formal"] button,body[data-skin="formal"] .grande,
+body[data-skin="formal"] .volver{background:#1d4ed8!important;color:#ffffff!important;
+ border:1px solid #1d4ed8!important}
+body[data-skin="formal"] button.sec,body[data-skin="formal"] .grande.sec{
+ background:#ffffff!important;color:#1d4ed8!important;border:1px solid #1d4ed8!important}
+body[data-skin="formal"] input,body[data-skin="formal"] select,body[data-skin="formal"] textarea{
+ background:#ffffff!important;color:#1e293b!important;border:1px solid #94a3b8!important}
+body[data-skin="formal"] .total{color:#0f766e!important}
+body[data-skin="formal"] #seccion-botones h3{color:#1d4ed8!important;border-bottom:2px solid #1d4ed8!important}
+body[data-skin="formal"] #seccion-botones .tile{background:#ffffff!important;color:#1e293b!important;border:1px solid #cbd5e1!important}
+body[data-skin="formal"] .barra{background:#1d4ed8!important}
+body[data-skin="formal"] .barra.neg{background:#dc2626!important}
+body[data-skin="formal"] svg{background:#ffffff!important}
+body[data-skin="formal"] svg text{fill:#1e293b!important}
+body[data-skin="formal"] header,body[data-skin="formal"] .encabezado{
+ background:#ffffff!important;color:#1e293b!important;border-color:#cbd5e1!important}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -2148,7 +2179,7 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
  $('titulo').textContent=E.negocio.nombre;
  if($('buscar'))$('buscar').value=''; pintarProductos();
  const opts=E.productos.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');
- $('aj-producto').innerHTML=opts; $('co-producto').innerHTML=opts;
+ for(const id of ['aj-producto','co-producto'])if($(id))$(id).innerHTML=opts;
  $('co-proveedor').innerHTML=E.proveedores.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');
  $('inventario').innerHTML='<table><tr><th>Producto</th><th>Hay</th><th>Precio</th></tr>'+E.productos.map(p=>{
    const a=E.alertas.find(x=>x.sku===p.sku);return `<tr><td>${p.nombre}</td><td class="${a?'alerta':''}">${p.existencia}${a?' — se está acabando':''}</td><td>${pesos(p.precio_centavos)}</td></tr>`}).join('')+'</table>';
@@ -2671,7 +2702,7 @@ function estadisticasVentasDia2(){ir('tabla');
  tablaExcel('ventas-dia-tabla',_tablaActual.filas,_tablaActual.cols)}
 function historialCliente(id){const c=E.clientes.find(x=>x.id===id);if(!c)return;ir('tabla');
  $('tabla-titulo').textContent='Historial · '+c.nombre;
- $('tabla-volver').onclick=()=>ir('clientes-consulta');
+ $('tabla-volver').onclick=volverAtras;
  const ventas=(E.ventas_todas||[]).filter(v=>v.cliente_id===id);
  const productos=(E.detalle_producto||[]).filter(d=>ventas.some(v=>v.folio===d.folio));
  $('tabla-excel').innerHTML='<p><b>'+esc(c.folio)+' '+esc(c.nombre)+'</b> · '+esc(c.telefono||'')+
@@ -2979,8 +3010,20 @@ function consultarTab(tab){
 </script></body></html>"""
 
 def pagina():
-    with open(os.path.join(BASE, "tablas.js"), encoding="utf-8") as f:
-        return HTML.replace("</body>", "<script>" + f.read() + "</script></body>")
+    scripts = ""
+    for nombre in ("tablas.js", "bom.js"):
+        with open(os.path.join(BASE, nombre), encoding="utf-8") as f:
+            scripts += "<script>" + f.read() + "</script>"
+    return HTML.replace("</body>", scripts + "</body>")
+
+def en_transaccion(operacion, *args):
+    con = db()
+    try:
+        with con:
+            con.execute("BEGIN IMMEDIATE")
+            return operacion(con, NEGOCIO, *args)
+    finally:
+        con.close()
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -3002,6 +3045,8 @@ class H(BaseHTTPRequestHandler):
                 pass
     def _get(self):
         ruta=urlparse(self.path).path
+        if self.path == "/api/bom":
+            return self.send_json(en_transaccion(bom.listar))
         if ruta == "/escena-valle.webp":
             import base64 as _b64
             body=_b64.b64decode(ESCENA_VALLE_WEBP_B64)
@@ -3038,6 +3083,10 @@ class H(BaseHTTPRequestHandler):
                 self.send_json(registrar_abono(data["cuenta_id"], data["monto_centavos"]))
             elif path == "/api/producto":
                 self.send_json(alta_producto(data))
+            elif path == "/api/bom/receta":
+                self.send_json(en_transaccion(bom.guardar_receta, data))
+            elif path == "/api/bom/producir":
+                self.send_json(en_transaccion(bom.producir, data))
             elif path == "/api/ajuste":
                 self.send_json(ajuste_inventario(data))
             elif path == "/api/proveedor":

@@ -11,7 +11,7 @@ import urllib.error, urllib.request
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tmp = tempfile.mkdtemp(prefix="erp-smoke-")
-for nombre in ("app.py", "catalogo-mexico.csv"):
+for nombre in ("app.py", "bom.py", "bom.js", "tablas.js", "catalogo-mexico.csv"):
     shutil.copy(os.path.join(root, nombre), tmp)
 shutil.copytree(os.path.join(root, "sql"), os.path.join(tmp, "sql"))
 
