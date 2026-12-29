@@ -1721,6 +1721,10 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
  box-shadow:6px 6px 0 #ff2e9a}
 .resultado-cobro h2{color:#00e5ff}
 .sugerencias{width:min(720px,100%);height:220px;max-height:220px;overflow-y:scroll}
+.form-columna{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.form-columna label{display:grid;grid-template-columns:220px 1fr;align-items:center;gap:12px}
+.form-columna input,.form-columna select{width:100%}
+@media(max-width:700px){.form-columna label{grid-template-columns:1fr}}
 .sugerencia{display:flex;align-items:center;gap:12px;padding:10px 6px;
  border-bottom:1px dashed #7b2fff}
 .sugerencia-info{flex:1;min-width:0;line-height:1.35}
@@ -1921,17 +1925,24 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
  <section id="pantalla-clientes-consulta" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Consulta de clientes</h2><div id="clientes-historial-btns"></div><div id="clientes-tabla"></div></div></section>
  <section id="pantalla-clientes-alta" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
-  <div class="panel"><h2>Dar de alta cliente</h2><p>El folio CLI se genera solo. El teléfono no puede repetirse.</p>
-  <div class="form">
-  <label>Nombre*<input id="nc2-nombre"></label><label>Apellido paterno<input id="nc2-paterno"></label>
-  <label>Apellido materno<input id="nc2-materno"></label>
-  <label>Dirección fiscal<input id="nc2-dirfiscal"></label><label>Dirección física<input id="nc2-dirfisica"></label>
-  <label>Código postal<input id="nc2-cp" maxlength="5"></label>
-  <label>Teléfono celular*<input id="nc2-telefono"></label>
-  <label>Correo<input id="nc2-email"></label><label>RFC<input id="nc2-rfc"></label>
+  <div class="panel"><h2>Dar de alta cliente</h2>
+  <p>Introduce los datos del cliente. Los marcados con * son obligatorios. El folio CLI se genera solo.</p>
+  <div class="form-columna">
+  <label>Tipo de cliente *<span><label style="display:inline"><input type="radio" name="nc2-tipo" value="Particular" checked style="width:auto"> Particular</label>
+   <label style="display:inline;margin-left:16px"><input type="radio" name="nc2-tipo" value="Empresa" style="width:auto"> Empresa</label></span></label>
+  <label>Nombre *<input id="nc2-nombre"></label>
+  <label>Apellido paterno *<input id="nc2-paterno"></label>
+  <label>Apellido materno *<input id="nc2-materno"></label>
+  <label>RFC<input id="nc2-rfc"></label>
+  <label>Correo *<input id="nc2-email" type="email"></label>
+  <label>Teléfono celular *<input id="nc2-telefono"></label>
+  <label>Dirección física *<input id="nc2-dirfisica"></label>
+  <label>Dirección fiscal<input id="nc2-dirfiscal"></label>
+  <label>Código postal *<input id="nc2-cp" maxlength="5"></label>
+  <label>Límite de crédito $ *<input id="nc2-limite" type="number" min="0" value="500"></label>
   <label>Notas<input id="nc2-notas" placeholder="Ej. pasa los sábados"></label>
-  <label>Límite de crédito $<input id="nc2-limite" type="number" min="0" value="500"></label>
-  <button class="grande" onclick="altaCliente2()">Guardar cliente</button></div></div></section>
+  <button class="grande" onclick="altaCliente2()">Guardar cliente</button>
+  </div></div></section>
  <section id="pantalla-proveedores" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Proveedores</h2><div id="proveedores-lista"></div>
   <h3>Opinión y respaldo de proveedor</h3><div class="form">
@@ -2442,7 +2453,7 @@ let post=async function(ruta,datos,msg,pantalla){try{const r=await fetch(ruta,{m
  const d=await r.json().catch(()=>({error:'Respuesta no válida del servidor'}));
  if(!r.ok||d.error){toast(d.error||'No se pudo guardar');return d}
  if(msg)toast(msg+(d.folio?' · Folio '+d.folio:''));
- await cargar();if(pantalla)ir(pantalla);return d}catch(e){toast('No se pudo conectar con el ERP. Revisa que siga abierto con py app.py');return{error:String(e)}}};
+ await cargar();if(pantalla)ir(pantalla);return d}catch(e){toast('El navegador no alcanzó al ERP en 127.0.0.1:8765. Cierra la terminal anterior, vuelve a correr py app.py tras el git pull y recarga con Ctrl+F5.');return{error:String(e)}}};
 function altaClienteTodo(){post('/api/cliente',{nombre:val('a-cli-nombre'),telefono:val('a-cli-tel'),email:val('a-cli-email'),rfc:val('a-cli-rfc'),limite_credito:val('a-cli-limite')},'Cliente guardado')}
 function altaProveedorTodo(){post('/api/proveedor',{nombre:val('a-prov-nombre'),tipo:val('a-prov-tipo'),contacto:val('a-prov-contacto'),telefono:val('a-prov-tel'),email:val('a-prov-email'),rfc:val('a-prov-rfc'),dias_credito:val('a-prov-credito'),dias_surte:val('a-prov-dias-surte'),frecuencia_surtido:val('a-prov-frecuencia')},'Proveedor guardado')}
 function altaProductoTodo(){post('/api/producto',{nombre:val('a-prod-nombre'),precio:val('a-prod-precio'),costo:val('a-prod-costo'),codigo_barras:val('a-prod-codigo'),categoria:val('a-prod-categoria'),marca:val('a-prod-marca'),unidad_medida:val('a-prod-unidad'),presentacion:val('a-prod-presentacion'),vigencia_dias:val('a-prod-vigencia'),proveedor_id:val('a-prod-proveedor')||null,existencia:val('a-prod-existencia')},'Producto guardado')}
