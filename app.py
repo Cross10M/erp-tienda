@@ -2827,6 +2827,14 @@ async function salidaManual(){const prod=E.productos.find(x=>x.id===+val('sm-pro
   new Date().toISOString()+' · '+esc(prod.nombre)+' · -'+cant+' · '+esc(val('sm-razon'))+'</p>';
   ['sm-cantidad','sm-razon','sm-pin'].forEach(id=>$(id).value='')}}
 
+setInterval(async()=>{if(window._ventaBloqueada)return;
+ try{const r=await fetch('/api/lector/cola');const d=await r.json();
+  for(const codigo of d.codigos||[]){
+   const prod=E.productos.find(x=>String(x.sku)===codigo)||
+    E.productos.find(x=>String(x.codigo_barras||'')===codigo);
+   if(prod)agregar(prod.id);else toast('Lector: código '+codigo+' no dado de alta')}
+ }catch(e){}},2000);
+
 let _lineasPedido=[];
 function agregarLineaPedido(){const id=+val('pe-producto'),cant=parseFloat(val('pe-cantidad'))||0;
  const prod=E.productos.find(x=>x.id===id);
@@ -3037,6 +3045,7 @@ def en_transaccion(operacion, *args):
     finally:
         con.close()
 
+COLA_LECTOR=[]
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send_json(self, obj, code=200):
@@ -3057,6 +3066,9 @@ class H(BaseHTTPRequestHandler):
                 pass
     def _get(self):
         ruta=urlparse(self.path).path
+        if ruta == "/api/lector/cola":
+            codigos=list(COLA_LECTOR); COLA_LECTOR.clear()
+            return self.send_json({"codigos":codigos})
         if ruta == "/lector":
             html_lector = """<!doctype html><html lang="es"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -3070,7 +3082,19 @@ padding:14px 20px;border-radius:6px;font-size:18px;width:100%}
 <p>Apunta la cámara del celular al código. Al leerlo, el ERP lo busca y te dice producto, precio y existencias.</p>
 <video id="camara" autoplay playsinline></video>
 <div id="resultado">Esperando código…</div>
+<input id="manual" placeholder="Escribe o pega el código de barras" style="width:100%;padding:14px;font-size:18px">
+<button onclick="enviar(document.getElementById('manual').value)">Registrar código en la cuenta</button>
 <button onclick="iniciar()">Activar cámara</button>
+<script>
+async function enviar(codigo){codigo=(codigo||'').trim();if(!codigo)return;
+ const r=await fetch('/api/lector',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({codigo})});
+ const d=await r.json().catch(()=>({}));
+ document.getElementById('resultado').textContent=r.ok?
+  'Código '+codigo+' enviado a la cuenta del punto de venta.':
+  'No se pudo enviar: '+(d.error||r.status);
+ document.getElementById('manual').value=''}
+</script>
 <script>
 async function iniciar(){
  const video=document.getElementById('camara');
@@ -3088,7 +3112,7 @@ async function iniciar(){
   const codigo=codigos[0].rawValue;
   if(codigo===ultimo)return; ultimo=codigo;
   navigator.vibrate&&navigator.vibrate(120);
-  const r=await fetch('/api/codigo/'+encodeURIComponent(codigo));
+  await enviar(codigo); const r=await fetch('/api/codigo/'+encodeURIComponent(codigo));
   const d=await r.json().catch(()=>({}));
   document.getElementById('resultado').textContent=d.nombre?
    codigo+' · '+d.nombre+' · $'+((d.precio_centavos||0)/100).toFixed(2)+
@@ -3148,6 +3172,11 @@ async function iniciar(){
                 self.send_json(alta_proveedor(data))
             elif path == "/api/compra":
                 self.send_json(registrar_compra(data))
+            elif path == "/api/lector":
+                codigo=str(data.get("codigo") or "").strip()
+                if not codigo: raise ValueError("Código vacío")
+                COLA_LECTOR.append(codigo)
+                self.send_json({"ok":True,"codigo":codigo,"en_cola":len(COLA_LECTOR)})
             elif path == "/api/cliente":
                 self.send_json(alta_cliente(data))
             elif path == "/api/pedido":
