@@ -2361,12 +2361,14 @@ async function cobrarEfectivo(){const items=Object.entries(cuenta).map(([id,c])=
  const r=await fetch('/api/venta',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({items,forma:'efectivo',recibido_centavos:Math.round(recibido*100)})});
  const d=await r.json();if(!r.ok){toast(d.error);return}
- cuenta={};pintarCuenta();await cargar();
  const cambio=recibido-(d.total_centavos/100);
+ $('gracias-cambio').innerHTML='<h2>Cambio a devolver: '+
+  pesos(Math.round(Math.max(cambio,0)*100))+'</h2>';
  $('gracias-titulo').style.display='block';$('btn-continuar-venta').style.display='inline-block';
  $('gracias-folio').textContent='Folio '+d.folio+' · Total '+pesos(d.total_centavos);
- $('gracias-cambio').innerHTML=recibido?('<h2>Cambio a devolver: '+pesos(Math.round(Math.max(cambio,0)*100))+'</h2>'):'';
- $('efectivo-recibido').value='';$('buscar').value='';$('entrada-cantidad').value=1;pintarProductos();$('buscar').focus();
+ cuenta={};pintarCuenta();
+ $('efectivo-recibido').value='';$('buscar').value='';$('entrada-cantidad').value=1;
+ pintarProductos();$('buscar').focus();await cargar();
  }
 function agregar(id){if(!puedeAgregar(id,1))return;cuenta[id]=(cuenta[id]||0)+1;pintarCuenta()}
 async function cobrar(forma){const items=Object.entries(cuenta).map(([id,c])=>({producto_id:+id,cantidad:c}));
