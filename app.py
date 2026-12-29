@@ -397,6 +397,24 @@ def estado():
         "ventas_recientes": q("SELECT folio,total_centavos,estado,creado_en FROM ventas WHERE negocio_id=? ORDER BY id DESC LIMIT 10",(NEGOCIO,)),
         "ventas_todas": q("""SELECT folio,total_centavos,estado,creado_en,cliente_id FROM ventas
           WHERE negocio_id=? AND estado='completada' ORDER BY creado_en""",(NEGOCIO,)),
+        "crm_proveedores": q("""SELECT pr.id, pr.folio, pr.nombre, pr.telefono, pr.tipo,
+          pr.dias_surte, pr.frecuencia_surtido, pr.dias_credito,
+          COUNT(c.id) compras, COALESCE(SUM(c.total_centavos),0) comprado_centavos,
+          MAX(c.creado_en) ultima_compra,
+          COALESCE((SELECT SUM(saldo_centavos) FROM cuentas_por_pagar
+                    WHERE proveedor_id=pr.id AND saldo_centavos>0),0) saldo_centavos
+          FROM proveedores pr LEFT JOIN compras c ON c.proveedor_id=pr.id
+          WHERE pr.negocio_id=? AND pr.activo=1 GROUP BY pr.id
+          ORDER BY comprado_centavos DESC""",(NEGOCIO,)),
+        "detalle_compras": q("""SELECT c.estado, date(c.creado_en,'localtime') fecha,
+          time(c.creado_en,'localtime') hora, cd.id fila, pr.sku id_sku,
+          pr.nombre descripcion_sku, cd.cantidad,
+          cd.costo_unitario_centavos costo_centavos, c.proveedor_id id_proveedor,
+          pv.nombre proveedor, c.id folio_compra
+          FROM compra_detalle cd JOIN compras c ON c.id=cd.compra_id
+          JOIN productos pr ON pr.id=cd.producto_id
+          JOIN proveedores pv ON pv.id=c.proveedor_id
+          WHERE c.negocio_id=? ORDER BY c.creado_en DESC LIMIT 5000""",(NEGOCIO,)),
         "repartidores": q("SELECT id,folio,nombre,direccion,telefono,dias_trabaja,horario FROM repartidores WHERE negocio_id=? AND activo=1",(NEGOCIO,)),
         "movimientos_turno": q("""SELECT CASE WHEN CAST(strftime('%H',creado_en,'localtime') AS INT)<14
             THEN 'Mañana' WHEN CAST(strftime('%H',creado_en,'localtime') AS INT)<20
@@ -2245,7 +2263,6 @@ const SECCIONES={
   ['Captura',[['Vender',()=>ir('ventas')],['Dar de alta cliente',()=>ir('clientes-alta')],
    ['Capturar pedido',()=>ir('pedido-nuevo')]]],
   ['Consulta',[['Ventas del día',()=>estadisticasVentasDia2()],
-   ['Consulta de clientes',()=>ir('clientes-consulta')],
    ['Pedidos abiertos',()=>ir('pedidos')],['CRM clientes',()=>ir('crm')]]],
   ['Estadísticas',[['Ventas, cotizaciones y márgenes',()=>tablaMargenes()]]]]},
  proveedores:{titulo:'Proveedores',grupos:[
@@ -2258,7 +2275,8 @@ const SECCIONES={
     [['id','ID'],['proveedor','Proveedor'],['total_centavos','Total $'],['estado','Estado']])],
    ['Reporte de MRP',()=>mostrarTabla('Reporte de MRP · Qué pedir','proveedores',E.alertas,
     [['sku','NP / SKU'],['nombre','Producto'],['existencia','Existencia'],['punto_reorden','Punto de reorden']])]]],
-  ['Estadísticas',[['Diferencias de precios de compra',()=>mostrarTabla(
+  ['Estadísticas',[['Compras, gráficas y CRM proveedores',()=>estadisticasCompras()],
+   ['Diferencias de precios de compra',()=>mostrarTabla(
     'Precios de compra por proveedor','proveedores',E.producto_proveedores,
     [['nombre','Proveedor'],['precio_compra_centavos','Precio compra $'],
      ['lead_time_dias','Lead time días'],['es_principal','Principal']])]]]]},
@@ -2682,6 +2700,44 @@ function radarSVG(){const filas=[...(E.margen||[])].filter(m=>m.margen_pesos>0)
  svg+='<polygon points="'+pol('unidades_vendidas')+'" fill="rgba(0,229,255,.25)" stroke="#00e5ff" stroke-width="2"/></svg>';
  return svg+filas.map(f=>'<p>'+esc(f.nombre)+' · margen '+pesos(Math.round(f.margen_pesos*100))+
   ' · '+f.unidades_vendidas+' unidades</p>').join('')}
+
+function estadisticasCompras(){ir('tabla');
+ $('tabla-titulo').textContent='Compras · eficiencia y proveedores';
+ const b=document.querySelector('#pantalla-tabla .grande');if(b)b.style.display='none';
+ $('tabla-volver').onclick=()=>abrirSeccion('proveedores');
+ const filas=E.detalle_compras||[];
+ const porProveedor={},porDia={};
+ filas.forEach(f=>{const importe=f.cantidad*f.costo_centavos;
+  porProveedor[f.proveedor]=(porProveedor[f.proveedor]||0)+importe;
+  porDia[f.fecha]=(porDia[f.fecha]||0)+importe});
+ $('tabla-excel').innerHTML='<p><b>Compras registradas:</b> '+filas.length+
+  ' renglones · <b>Total comprado:</b> '+
+  pesos(filas.reduce((a,f)=>a+f.cantidad*f.costo_centavos,0))+'</p>'+
+  graficaSVG('Compras por proveedor','Proveedor','Compras $',
+   [{nombre:'Compras',color:'#00e5ff',
+     valores:Object.entries(porProveedor).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([,v])=>v/100)}],
+   Object.entries(porProveedor).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k])=>k))+
+  graficaSVG('Tendencia de compras','Fecha','Compras $',
+   [{nombre:'Compras',color:'#ff2ea6',
+     valores:Object.entries(porDia).sort().slice(-14).map(([,v])=>v/100)}],
+   Object.entries(porDia).sort().slice(-14).map(([k])=>k))+
+  '<h3>CRM proveedores</h3><div id="crm-prov-tabla"></div>'+
+  '<h3>Detalle extraíble de compras</h3><div id="compras-detalle-tabla"></div>';
+ tablaExcel('crm-prov-tabla',(E.crm_proveedores||[]).map(pr=>({folio:pr.folio,
+   proveedor:pr.nombre,telefono:pr.telefono||'',tipo:pr.tipo||'',
+   dias_surte:pr.dias_surte||'',frecuencia:pr.frecuencia_surtido||'',
+   dias_credito:pr.dias_credito,compras:pr.compras,
+   comprado:pesos(pr.comprado_centavos),ultima_compra:pr.ultima_compra||'',
+   saldo_por_pagar:pesos(pr.saldo_centavos)})),
+  [['folio','Folio'],['proveedor','Proveedor'],['telefono','Teléfono'],['tipo','Tipo'],
+   ['dias_surte','Días que surte'],['frecuencia','Frecuencia'],['dias_credito','Días crédito'],
+   ['compras','Compras'],['comprado','Comprado $'],['ultima_compra','Última compra'],
+   ['saldo_por_pagar','Saldo por pagar $']]);
+ _tablaActual={filas,cols:[['estado','Estado'],['fecha','Fecha'],['hora','Hora'],
+  ['fila','Fila'],['id_sku','ID SKU'],['descripcion_sku','Descripción SKU'],
+  ['cantidad','Cantidad'],['costo_centavos','Costo $'],['id_proveedor','ID proveedor'],
+  ['proveedor','Proveedor'],['folio_compra','Folio compra']]};
+ tablaExcel('compras-detalle-tabla',filas,_tablaActual.cols)}
 
 let _lineasPedido=[];
 function agregarLineaPedido(){const id=+val('pe-producto'),cant=parseFloat(val('pe-cantidad'))||0;
