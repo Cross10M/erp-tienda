@@ -1800,6 +1800,18 @@ body[data-skin="formal"] svg{background:#ffffff!important}
 body[data-skin="formal"] svg text{fill:#1e293b!important}
 body[data-skin="formal"] header,body[data-skin="formal"] .encabezado{
  background:#ffffff!important;color:#1e293b!important;border-color:#cbd5e1!important}
+
+/* Skin Formal Windows XP verde */
+body[data-skin="formal"]{background:linear-gradient(180deg,#3a6ea5 0,#5a8f3e 55%,#7ab648 100%)!important;background-image:linear-gradient(180deg,#3a6ea5 0,#5a8f3e 55%,#7ab648 100%)!important;font-family:Tahoma,'Segoe UI',sans-serif!important}
+body[data-skin="formal"] #fondo-valle,body[data-skin="formal"] #cielo,body[data-skin="formal"] #escena{display:none!important}
+body[data-skin="formal"] .panel{background:#ece9d8!important;border:2px solid #0054e3!important;border-radius:8px 8px 0 0!important}
+body[data-skin="formal"] h2{background:linear-gradient(90deg,#0058e6,#3a93ff)!important;color:#fff!important;padding:6px 10px!important;border-radius:6px 6px 0 0!important;margin:-12px -12px 12px!important}
+body[data-skin="formal"] .tile{background:linear-gradient(180deg,#ffffff,#ece9d8)!important;border:2px solid #7f9db9!important;border-radius:6px!important;color:#000!important}
+body[data-skin="formal"] button,body[data-skin="formal"] .grande{background:linear-gradient(180deg,#3c9a3c,#2d7a2d)!important;color:#fff!important;border:2px outset #7ab648!important;border-radius:6px!important}
+body[data-skin="formal"] button.sec,body[data-skin="formal"] .grande.sec{background:linear-gradient(180deg,#ffffff,#d4d0c8)!important;color:#000!important;border:2px outset #d4d0c8!important}
+body[data-skin="formal"] input,body[data-skin="formal"] select{background:#fff!important;border:2px inset #d4d0c8!important;color:#000!important}
+body[data-skin="formal"] th{background:#0058e6!important;color:#fff!important}
+body[data-skin="formal"] header,body[data-skin="formal"] #titulo{background:linear-gradient(90deg,#0058e6,#3a93ff)!important;color:#fff!important}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -1975,7 +1987,7 @@ body[data-skin="formal"] header,body[data-skin="formal"] .encabezado{
   <label style="display:inline"><input type="checkbox" id="pe-cliente-frecuente" style="width:auto"
    onchange="$('pe-cliente-frecuente-box').style.display=this.checked?'block':'none'">
    Añadir datos de cliente frecuente</label>
-  <div id="pe-cliente-frecuente-box" style="display:none">
+  <div id="pe-cliente-frecuente-box" style="display:none;max-width:720px;font-size:14px">
    <div class="row"><label style="flex:0 1 220px">Nombre / ID de cliente<input id="pe-cliente-buscar" style="padding:6px"
      placeholder="Busca mientras escribes" oninput="buscarClientePedido()"></label>
    <label style="flex:0 1 260px">Cliente<select id="pe-cliente" style="padding:6px" onchange="infoClientePedido()"></select></label>
@@ -3045,6 +3057,49 @@ class H(BaseHTTPRequestHandler):
                 pass
     def _get(self):
         ruta=urlparse(self.path).path
+        if ruta == "/lector":
+            html_lector = """<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lector ERP Tienda</title>
+<style>body{font-family:Tahoma,sans-serif;background:#ece9d8;margin:16px}
+video{width:100%;max-width:480px;border:3px solid #0054e3;border-radius:8px}
+button{background:linear-gradient(180deg,#3c9a3c,#2d7a2d);color:#fff;border:0;
+padding:14px 20px;border-radius:6px;font-size:18px;width:100%}
+#resultado{font-size:20px;margin:16px 0}</style>
+<h1>Lector de código de barras</h1>
+<p>Apunta la cámara del celular al código. Al leerlo, el ERP lo busca y te dice producto, precio y existencias.</p>
+<video id="camara" autoplay playsinline></video>
+<div id="resultado">Esperando código…</div>
+<button onclick="iniciar()">Activar cámara</button>
+<script>
+async function iniciar(){
+ const video=document.getElementById('camara');
+ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+ video.srcObject=stream;
+ if(!('BarcodeDetector' in window)){
+  document.getElementById('resultado').textContent=
+   'Este navegador no trae lector nativo. Usa Chrome en Android.';
+  return}
+ const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']});
+ let ultimo='';
+ setInterval(async()=>{
+  const codigos=await detector.detect(video).catch(()=>[]);
+  if(!codigos.length)return;
+  const codigo=codigos[0].rawValue;
+  if(codigo===ultimo)return; ultimo=codigo;
+  navigator.vibrate&&navigator.vibrate(120);
+  const r=await fetch('/api/codigo/'+encodeURIComponent(codigo));
+  const d=await r.json().catch(()=>({}));
+  document.getElementById('resultado').textContent=d.nombre?
+   codigo+' · '+d.nombre+' · $'+((d.precio_centavos||0)/100).toFixed(2)+
+   ' · Existencias: '+(d.existencia??'—'):
+   codigo+' · No está dado de alta en la tienda';
+ },500)}
+</script></html>"""
+            body=html_lector.encode()
+            self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8")
+            self.send_header("Content-Length",str(len(body)));self.end_headers();self.wfile.write(body)
+            return
         if self.path == "/api/bom":
             return self.send_json(en_transaccion(bom.listar))
         if ruta == "/escena-valle.webp":
