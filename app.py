@@ -351,6 +351,16 @@ def estado():
             WHERE vd.venta_id=ventas.id),0)) utilidad_centavos
           FROM ventas WHERE negocio_id=? AND estado='completada'
           GROUP BY dia ORDER BY dia DESC LIMIT 14""",(NEGOCIO,)),
+        "detalle_ventas": q("""SELECT v.estado, date(v.creado_en,'localtime') fecha,
+          time(v.creado_en,'localtime') hora, v.creado_en fecha_hora, vd.id fila,
+          pr.sku id_sku, pr.nombre descripcion_sku, vd.cantidad,
+          vd.precio_unitario_centavos precio_venta_centavos, v.cliente_id id_cliente,
+          vd.descuento_pct, COALESCE((SELECT recibido_centavos FROM pagos WHERE venta_id=v.id LIMIT 1),0) efectivo_recibido_centavos,
+          vd.costo_unitario_centavos costo_centavos,
+          (vd.precio_unitario_centavos-vd.costo_unitario_centavos)*vd.cantidad margen_centavos,
+          v.folio FROM venta_detalle vd JOIN ventas v ON v.id=vd.venta_id
+          JOIN productos pr ON pr.id=vd.producto_id WHERE v.negocio_id=?
+          ORDER BY v.creado_en DESC LIMIT 5000""",(NEGOCIO,)),
         "detalle_producto": q("""SELECT vd.producto_id, pr.nombre, pr.sku, v.folio, v.creado_en,
           vd.cantidad, vd.precio_unitario_centavos precio_centavos, vd.costo_unitario_centavos costo_centavos,
           (vd.precio_unitario_centavos-vd.costo_unitario_centavos)*vd.cantidad margen_centavos
@@ -1721,9 +1731,9 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
  box-shadow:6px 6px 0 #ff2e9a}
 .resultado-cobro h2{color:#00e5ff}
 .sugerencias{width:min(720px,100%);height:220px;max-height:220px;overflow-y:scroll}
-.form-columna{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.form-columna label{display:grid;grid-template-columns:220px 1fr;align-items:center;gap:12px}
-.form-columna input,.form-columna select{width:100%}
+.form-columna{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.form-columna label{display:grid;grid-template-columns:190px 1fr;align-items:center;gap:8px}
+.form-columna input,.form-columna select{width:100%;padding:6px 8px;font-size:15px}
 @media(max-width:700px){.form-columna label{grid-template-columns:1fr}}
 .sugerencia{display:flex;align-items:center;gap:12px;padding:10px 6px;
  border-bottom:1px dashed #7b2fff}
@@ -1894,12 +1904,12 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <div id="pedidos"></div></div></section>
  <section id="pantalla-pedido-nuevo" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Capturar pedido</h2>
-  <div class="row"><label>Cliente · ID o nombre<input id="pe-cliente-buscar" placeholder="Escribe ID o nombre"
+  <div class="row"><label style="flex:0 1 220px">Cliente · ID o nombre<input id="pe-cliente-buscar" style="padding:6px" placeholder="Escribe ID o nombre"
     oninput="buscarClientePedido()"></label>
-  <label>Cliente seleccionado<select id="pe-cliente" onchange="infoClientePedido()"></select></label>
-  <label>Repartidor · ID o nombre<input id="pe-repartidor-buscar" placeholder="Escribe ID o nombre"
+  <label style="flex:0 1 260px">Cliente seleccionado<select id="pe-cliente" style="padding:6px" onchange="infoClientePedido()"></select></label>
+  <label style="flex:0 1 220px">Repartidor · ID o nombre<input id="pe-repartidor-buscar" style="padding:6px" placeholder="Escribe ID o nombre"
     oninput="buscarRepartidor()"></label>
-  <label>Repartidor seleccionado<select id="pe-repartidor" onchange="infoRepartidor()"></select></label></div>
+  <label style="flex:0 1 260px">Repartidor seleccionado<select id="pe-repartidor" style="padding:6px" onchange="infoRepartidor()"></select></label></div>
   <div id="pe-cliente-info"></div><div id="pe-repartidor-info"></div>
   <button class="grande sec" onclick="ir('pedidos')">Consultar tabla de pedidos</button>
   <div class="pos"><div class="cuenta-ticket">
@@ -1981,12 +1991,12 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <button class="grande" onclick="verAlta('localidad')">Localidad de almacén</button>
   <button class="grande" onclick="verAlta('actividad')">Actividad</button></div>
   <div id="alta-aviso"></div>
-  <div class="alta-panel oculto" id="alta-cliente"><h3>Cliente</h3><div class="form">
+  <div class="alta-panel oculto" id="alta-cliente"><h3>Cliente</h3><div class="form-columna">
   <label>Nombre*<input id="a-cli-nombre"></label><label>Teléfono<input id="a-cli-tel"></label>
   <label>Correo<input id="a-cli-email"></label><label>RFC<input id="a-cli-rfc"></label>
   <label>Límite crédito $<input id="a-cli-limite" type="number" value="500"></label>
   <button class="grande" onclick="altaClienteTodo()">Alta cliente</button></div></div>
-  <div class="alta-panel oculto" id="alta-proveedor"><h3>Proveedor</h3><div class="form">
+  <div class="alta-panel oculto" id="alta-proveedor"><h3>Proveedor</h3><div class="form-columna">
   <label>Nombre / razón social*<input id="a-prov-nombre"></label>
   <label>Tipo<select id="a-prov-tipo"><option>Distribuidor</option><option>Mayorista</option><option>Ruta fabricante</option><option>Productor local</option></select></label>
   <label>Contacto<input id="a-prov-contacto"></label>
@@ -1996,7 +2006,7 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <label>Frecuencia de surtido<select id="a-prov-frecuencia"><option value="semanal">Semanal</option><option value="catorcenal">Catorcenal</option></select></label>
   
   <button class="grande" onclick="altaProveedorTodo()">Alta proveedor</button></div></div>
-  <div class="alta-panel oculto" id="alta-producto"><h3>Producto</h3><div class="form">
+  <div class="alta-panel oculto" id="alta-producto"><h3>Producto</h3><div class="form-columna">
   <label>Nombre*<input id="a-prod-nombre"></label><label>Precio $*<input id="a-prod-precio" type="number" step="0.5"></label>
   <label>Costo $<input id="a-prod-costo" type="number" step="0.5"></label><label>Código de barras / NP<input id="a-prod-codigo"></label>
   <label>Categoría<select id="a-prod-categoria"><option>DESPENSA</option><option>BEBIDAS</option><option>BOTANAS</option><option>PAN Y GALLETAS</option><option>LACTEOS</option><option>DULCES Y CHOCOLATE</option><option>LIMPIEZA</option><option>CUIDADO PERSONAL</option><option>HOGAR Y PAPEL</option><option>CARNES FRIAS</option></select></label>
@@ -2366,11 +2376,13 @@ async function cobrarEfectivo(){const items=Object.entries(cuenta).map(([id,c])=
   pesos(Math.round(Math.max(cambio,0)*100))+'</h2>';
  $('gracias-titulo').style.display='block';$('btn-continuar-venta').style.display='inline-block';
  $('gracias-folio').textContent='Folio '+d.folio+' · Total '+pesos(d.total_centavos);
- cuenta={};pintarCuenta();
+ cuenta={};pintarCuenta();window._ventaBloqueada=true;
+ ['buscar','entrada-cantidad','efectivo-recibido','btn-efectivo'].forEach(id=>{if($(id))$(id).disabled=true});
+ $('productos').innerHTML='<p>Venta cerrada. Presiona Continuar para la siguiente captura.</p>';
  $('efectivo-recibido').value='';$('buscar').value='';$('entrada-cantidad').value=1;
  pintarProductos();$('buscar').focus();await cargar();
  }
-function agregar(id){if(!puedeAgregar(id,1))return;cuenta[id]=(cuenta[id]||0)+1;pintarCuenta()}
+function agregar(id){if(window._ventaBloqueada){toast('Presiona Continuar para la siguiente venta');return}if(!puedeAgregar(id,1))return;cuenta[id]=(cuenta[id]||0)+1;pintarCuenta()}
 async function cobrar(forma){const items=Object.entries(cuenta).map(([id,c])=>({producto_id:+id,cantidad:c}));
  const r=await fetch('/api/venta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,forma,pin_gerente:val('pin-fiado')})});
  const d=await r.json();if(!r.ok){toast(d.error);return}cuenta={};toast('¡Venta registrada! Folio '+d.folio);await cargar();ir('menu')}
@@ -2594,18 +2606,20 @@ function estadisticasVentasDia2(){ir('tabla');
   ' · <b>Tickets:</b> '+ventas.length+' · <b>Utilidad 14 días:</b> '+pesos(util)+
   (util>=0?' · vas ganando':' · vas perdiendo')+'</p>'+
   (mvp?'<p><b>Producto MVP:</b> '+esc(mvp.nombre)+' · '+mvp.unidades_vendidas+' unidades</p>':'')+
-  graficaBarras('Horas de mayor venta','Hora del día','Ventas $',
-   Object.entries(porHora).sort().map(([h,v])=>({etiqueta:h+':00',valor:v,texto:pesos(v)})))+
-  graficaBarras('Tendencia de ventas','Fecha','Ventas $',
-   Object.entries(porDia).sort().slice(-14).map(([d,v])=>({etiqueta:d,valor:v,texto:pesos(v)})))+
-  radarMargen()+'<h3>Movimientos por turno</h3><div id="turno-tabla"></div>'+
-  '<h3>Ventas recientes</h3><div id="ventas-dia-tabla"></div>';
+  graficaSVG('Horas de mayor venta','Hora del día','Ventas $',[{nombre:'Ventas',color:'#00e5ff',valores:Object.entries(porHora).sort().map(([,v])=>v/100)}],Object.entries(porHora).sort().map(([h])=>h+':00'))+
+  graficaSVG('Tendencia de ventas','Fecha','Ventas $',[{nombre:'Ventas',color:'#ff2ea6',valores:Object.entries(porDia).sort().slice(-14).map(([,v])=>v/100)}],Object.entries(porDia).sort().slice(-14).map(([d])=>d))+
+  radarSVG()+'<h3>Movimientos por turno</h3><div id="turno-tabla"></div>'+
+  '<h3>Detalle extraíble de ventas · consulta y extracción en la misma tabla</h3><div id="ventas-dia-tabla"></div>';
  tablaExcel('turno-tabla',(E.movimientos_turno||[]).map(m=>({turno:m.turno,hora:m.hora+':00',
    tickets:m.tickets,ventas:pesos(m.ventas_centavos)})),
   [['turno','Turno'],['hora','Hora'],['tickets','Tickets'],['ventas','Ventas $']]);
- _tablaActual={filas:E.ventas_recientes,cols:[['folio','Folio'],['total_centavos','Total $'],
-  ['estado','Estado'],['creado_en','Fecha']]};
- tablaExcel('ventas-dia-tabla',E.ventas_recientes,_tablaActual.cols)}
+ _tablaActual={filas:E.detalle_ventas||[],cols:[['estado','Estado'],['fecha','Fecha'],
+  ['hora','Hora'],['fecha_hora','Fecha y hora'],['fila','Fila'],['id_sku','ID SKU'],
+  ['descripcion_sku','Descripción SKU'],['cantidad','Cantidad'],
+  ['precio_venta_centavos','Precio de venta $'],['id_cliente','ID cliente'],
+  ['descuento_pct','% Descuento'],['efectivo_recibido_centavos','Efectivo recibido $'],
+  ['costo_centavos','Costo $'],['margen_centavos','Margen $'],['folio','Folio']]};
+ tablaExcel('ventas-dia-tabla',_tablaActual.filas,_tablaActual.cols)}
 function historialCliente(id){const c=E.clientes.find(x=>x.id===id);if(!c)return;ir('tabla');
  $('tabla-titulo').textContent='Historial · '+c.nombre;
  $('tabla-volver').onclick=()=>ir('clientes-consulta');
@@ -2621,6 +2635,53 @@ function historialCliente(id){const c=E.clientes.find(x=>x.id===id);if(!c)return
  tablaExcel('hist-tabla',productos.map(d=>({folio:d.folio,fecha:d.creado_en,producto:d.nombre,
    cantidad:d.cantidad,margen:pesos(d.margen_centavos)})),
   [['folio','Folio'],['fecha','Fecha'],['producto','Producto'],['cantidad','Cantidad'],['margen','Margen $']])}
+
+function graficaSVG(titulo,ejeX,ejeY,series,etiquetas){
+ const W=760,H=340,izq=70,abajo=50,arriba=30,ancho=W-izq-20,alto=H-arriba-abajo;
+ const max=Math.max(1,...etiquetas.map((_,i)=>series.reduce((a,s)=>a+Math.max(0,s.valores[i]||0),0)));
+ const paso=Math.pow(10,Math.floor(Math.log10(max)));
+ const tope=Math.ceil(max/paso)*paso;
+ let svg='<h3>'+esc(titulo)+'</h3><p><small>Eje X: '+esc(ejeX)+' · Eje Y: '+esc(ejeY)+
+  '</small></p><p>'+series.map(s=>'<span style="color:'+s.color+'">■ '+esc(s.nombre)+'</span>').join(' · ')+'</p>';
+ svg+='<svg width="100%" viewBox="0 0 '+W+' '+H+'" style="background:rgba(20,0,43,.6)">';
+ for(let i=0;i<=5;i++){const y=arriba+alto-alto*i/5,valor=tope*i/5;
+  svg+='<line x1="'+izq+'" y1="'+y+'" x2="'+(W-20)+'" y2="'+y+'" stroke="#555" stroke-dasharray="3 3"/>'+
+   '<text x="'+(izq-6)+'" y="'+(y+4)+'" fill="#e8fbff" font-size="11" text-anchor="end">'+
+   Math.round(valor).toLocaleString('es-MX')+'</text>'}
+ const bw=ancho/Math.max(1,etiquetas.length);
+ etiquetas.forEach((e,i)=>{let acumulado=0;
+  series.forEach(s=>{const v=Math.max(0,s.valores[i]||0),h=alto*v/tope;
+   const y=arriba+alto-acumulado-h;
+   svg+='<rect x="'+(izq+i*bw+4)+'" y="'+y+'" width="'+Math.max(6,bw-8)+'" height="'+h+
+    '" fill="'+s.color+'"><title>'+esc(e)+' · '+esc(s.nombre)+': '+v.toLocaleString('es-MX')+'</title></rect>';
+   acumulado+=h});
+  svg+='<text x="'+(izq+i*bw+bw/2)+'" y="'+(H-28)+'" fill="#e8fbff" font-size="10" text-anchor="middle">'+
+   esc(String(e).slice(0,12))+'</text>'});
+ svg+='<line x1="'+izq+'" y1="'+arriba+'" x2="'+izq+'" y2="'+(arriba+alto)+'" stroke="#00e5ff"/>'+
+  '<line x1="'+izq+'" y1="'+(arriba+alto)+'" x2="'+(W-20)+'" y2="'+(arriba+alto)+'" stroke="#00e5ff"/></svg>';
+ return svg}
+function radarSVG(){const filas=[...(E.margen||[])].filter(m=>m.margen_pesos>0)
+  .sort((a,b)=>b.margen_pesos-a.margen_pesos).slice(0,6);
+ if(!filas.length)return '<h3>Radar margen y venta</h3><p>Sin datos.</p>';
+ const maxM=Math.max(...filas.map(f=>f.margen_pesos)),maxU=Math.max(...filas.map(f=>f.unidades_vendidas));
+ const punto=(i,radio)=>{const a=-Math.PI/2+i*2*Math.PI/filas.length;
+  return [180+radio*Math.cos(a),180+radio*Math.sin(a)]};
+ const pol=clave=>filas.map((f,i)=>punto(i,130*f[clave]/(clave==='margen_pesos'?maxM:maxU)).join(',')).join(' ');
+ let svg='<h3>Radar · mejor margen y venta por producto</h3><p><small>Centro = 0 · anillos = 25, 50, 75 y 100% del máximo · '+
+  '<span style="color:#ff2ea6">■ dinero ganado</span> · <span style="color:#00e5ff">■ unidades vendidas</span></small></p>'+
+  '<svg width="380" height="380" viewBox="0 0 360 360" style="background:rgba(20,0,43,.6)">';
+ [0.25,0.5,0.75,1].forEach(r=>{svg+='<polygon points="'+filas.map((_,i)=>punto(i,130*r).join(',')).join(' ')+
+  '" fill="none" stroke="#666" stroke-dasharray="3 3"/>'});
+ filas.forEach((f,i)=>{const [x,y]=punto(i,130);
+  svg+='<line x1="180" y1="180" x2="'+x+'" y2="'+y+'" stroke="#888"/>';
+  const [tx,ty]=punto(i,152);
+  svg+='<text x="'+tx+'" y="'+ty+'" fill="#e8fbff" font-size="10" text-anchor="middle">'+
+   esc(f.nombre.slice(0,20))+'</text>'});
+ svg+='<circle cx="180" cy="180" r="3" fill="#fff"/>';
+ svg+='<polygon points="'+pol('margen_pesos')+'" fill="rgba(255,46,166,.35)" stroke="#ff2ea6" stroke-width="2"/>';
+ svg+='<polygon points="'+pol('unidades_vendidas')+'" fill="rgba(0,229,255,.25)" stroke="#00e5ff" stroke-width="2"/></svg>';
+ return svg+filas.map(f=>'<p>'+esc(f.nombre)+' · margen '+pesos(Math.round(f.margen_pesos*100))+
+  ' · '+f.unidades_vendidas+' unidades</p>').join('')}
 
 let _lineasPedido=[];
 function agregarLineaPedido(){const id=+val('pe-producto'),cant=parseFloat(val('pe-cantidad'))||0;
@@ -2750,7 +2811,9 @@ async function altaRapidaCatalogo(codigo,nombre){
  const d=await post('/api/producto',{nombre,precio:+precio,costo:+costo,codigo_barras:codigo,existencia:0});
  if(d&&!d.error){toast('Alta registrada '+d.folio);await cargar();
   const p=E.productos.find(x=>x.sku===d.folio);if(p)agregarConCantidad(p.id)}}
-function continuarVenta(){$('gracias-cambio').innerHTML='<h3>Resultado del cobro</h3><p>Aquí verás el cambio a devolver y el folio al cobrar.</p>';$('gracias-titulo').style.display='none';$('gracias-folio').textContent='';$('btn-continuar-venta').style.display='none';$('buscar').focus()}
+function continuarVenta(){window._ventaBloqueada=false;
+ ['buscar','entrada-cantidad','efectivo-recibido'].forEach(id=>{if($(id))$(id).disabled=false});
+ $('gracias-cambio').innerHTML='<h3>Resultado del cobro</h3><p>Aquí verás el cambio a devolver y el folio al cobrar.</p>';$('gracias-titulo').style.display='none';$('gracias-folio').textContent='';$('btn-continuar-venta').style.display='none';$('buscar').focus()}
 function abrirCotizar(){$('cotizar-modal').style.display='block';$('cotizar-q').value='';
  $('cotizar-resultado').innerHTML='';$('cotizar-q').focus()}
 function cerrarCotizar(){$('cotizar-modal').style.display='none';$('buscar').focus()}
