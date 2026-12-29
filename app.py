@@ -1576,6 +1576,13 @@ HTML = r"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
 <title>ERP Tienda</title>
 <style>
 :root{--panel:#fff3d6;--borde:#7a4a21;--texto:#3b2410;--acento:#2e7d32;--acento2:#f2b705}
+body[data-skin="formal"]{--panel:#ffffff;--borde:#cbd5e1;--texto:#1e293b;--acento:#1d4ed8;--acento2:#0f766e;background:#f1f5f9!important}
+body[data-skin="formal"] .panel{background:#ffffff;color:#1e293b;border:1px solid #cbd5e1;box-shadow:0 2px 8px rgba(15,23,42,.08)}
+body[data-skin="formal"] .tile{background:#ffffff;color:#1e293b;border:1px solid #cbd5e1;box-shadow:none}
+body[data-skin="formal"] #seccion-botones .tile{background:#ffffff;color:#1e293b;border:1px solid #cbd5e1;box-shadow:none}
+body[data-skin="formal"] #seccion-botones h3{color:#1d4ed8;text-shadow:none;border-bottom:2px solid #1d4ed8}
+body[data-skin="formal"] input,body[data-skin="formal"] select{background:#ffffff;color:#1e293b;border:1px solid #94a3b8}
+body[data-skin="formal"] .cuenta-ticket,body[data-skin="formal"] .resultado-cobro{background:#f8fafc;color:#1e293b;border:1px solid #cbd5e1}
 body[data-skin="clasico_claro"]{--panel:#ffffff;--borde:#9db2c8;--texto:#1c2b3a;--acento:#2563eb;--acento2:#f59e0b}
 body[data-skin="mercado"]{--panel:#fff7e0;--borde:#b91c1c;--texto:#431407;--acento:#dc2626;--acento2:#16a34a}
 *{box-sizing:border-box}body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;color:var(--texto);min-height:100vh;overflow-x:hidden}
@@ -1772,6 +1779,7 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
    <button class="tile" onclick="abrirSeccion('inventario')">3 · Inventario</button>
    <button class="tile" onclick="abrirSeccion('contabilidad')">4 · Contabilidad</button>
    <button class="tile" onclick="abrirSeccion('reportes')">5 · Reportes</button>
+   <button class="tile" onclick="alternarSkin()">Skin: Cyberpunk / Formal</button>
   </div>
   <div class="panel"><h2>Hoy en tu tienda</h2><div id="resumen-hoy"></div>
   <h3>Actividades diarias pendientes</h3><div id="actividades-checklist"></div>
@@ -1838,6 +1846,16 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <button class="grande" onclick="ir('altas');verAlta('producto',true)">Dar de alta SKU / NP</button>
   <button class="grande sec" onclick="exportarReporteCSV()">Extraer reporte CSV para Excel</button>
   <div id="tabla-excel" style="overflow-x:auto;margin-top:12px"></div></div></section>
+ <section id="pantalla-salida-manual" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
+  <div class="panel"><h2>Salida manual de inventario</h2>
+  <p>Solo con autorización del administrador. Queda folio de movimiento y razón del falso inventario.</p>
+  <div class="form-columna">
+  <label>Producto / SKU<select id="sm-producto"></select></label>
+  <label>Cantidad a dar salida<input id="sm-cantidad" type="number" min="0.01" step="0.01"></label>
+  <label>Razón del falso inventario *<input id="sm-razon" placeholder="Ej. merma, caducado, robo, conteo"></label>
+  <label>PIN de administrador *<input id="sm-pin" type="password"></label>
+  <button class="grande" onclick="salidaManual()">Registrar salida con folio</button>
+  </div><div id="sm-resultado"></div></div></section>
  <section id="pantalla-crm" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>CRM · Clientes y su valor para la tienda</h2>
   <div id="crm-kpis"></div>
@@ -1922,33 +1940,40 @@ input,select{background:#14002b;color:#f5e9ff;border-color:#7b2fff}
   <div id="pedidos"></div></div></section>
  <section id="pantalla-pedido-nuevo" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Capturar pedido</h2>
-  <div class="row"><label style="flex:0 1 220px">Cliente · ID o nombre<input id="pe-cliente-buscar" style="padding:6px" placeholder="Escribe ID o nombre"
-    oninput="buscarClientePedido()"></label>
-  <label style="flex:0 1 260px">Cliente seleccionado<select id="pe-cliente" style="padding:6px" onchange="infoClientePedido()"></select></label>
-  <label style="flex:0 1 220px">Repartidor · ID o nombre<input id="pe-repartidor-buscar" style="padding:6px" placeholder="Escribe ID o nombre"
-    oninput="buscarRepartidor()"></label>
-  <label style="flex:0 1 260px">Repartidor seleccionado<select id="pe-repartidor" style="padding:6px" onchange="infoRepartidor()"></select></label></div>
-  <div id="pe-cliente-info"></div><div id="pe-repartidor-info"></div>
-  <button class="grande sec" onclick="ir('pedidos')">Consultar tabla de pedidos</button>
+  <p>Folio: automático · Fecha y hora del pedido: <b id="pe-fecha-hora"></b></p>
+  <label style="display:inline"><input type="checkbox" id="pe-cliente-frecuente" style="width:auto"
+   onchange="$('pe-cliente-frecuente-box').style.display=this.checked?'block':'none'">
+   Añadir datos de cliente frecuente</label>
+  <div id="pe-cliente-frecuente-box" style="display:none">
+   <div class="row"><label style="flex:0 1 220px">Nombre / ID de cliente<input id="pe-cliente-buscar" style="padding:6px"
+     placeholder="Busca mientras escribes" oninput="buscarClientePedido()"></label>
+   <label style="flex:0 1 260px">Cliente<select id="pe-cliente" style="padding:6px" onchange="infoClientePedido()"></select></label>
+   <label style="flex:0 1 220px">Repartidor<input id="pe-repartidor-buscar" style="padding:6px"
+     placeholder="ID o nombre" oninput="buscarRepartidor()"></label>
+   <label style="flex:0 1 260px">Repartidor seleccionado<select id="pe-repartidor" style="padding:6px" onchange="infoRepartidor()"></select></label></div>
+   <div id="pe-cliente-info"></div><div id="pe-repartidor-info"></div>
+   <label>Dirección<input id="pe-direccion" placeholder="Dirección de entrega"></label>
+  </div>
   <div class="pos"><div class="cuenta-ticket">
    <h3 style="text-align:center;margin:0">Cuenta del pedido</h3>
-   <p style="text-align:center;margin:2px 0 10px">--------------------------------</p>
+   <p style="text-align:center;margin:2px 0 10px">QTY · SKU · Descripción · Precio</p>
    <div id="pe-detalle" style="font-family:ui-monospace,monospace"></div>
    <p style="text-align:center">--------------------------------</p>
    <p>Suma de productos: <b id="pe-suma">0</b></p>
    <p class="total">Precio total: <span id="pe-total">$0.00</span></p>
    <div style="display:flex;gap:8px;align-items:end;margin-top:12px">
-    <label style="flex:0 0 auto">Cantidad<input id="pe-cantidad" type="number" min="1" value="1" style="width:7ch;text-align:center"></label>
-    <label style="flex:1">Código de barras o NP<input id="pe-buscar" placeholder="Escanea o escribe y presiona Enter"
+    <label style="flex:0 0 auto">QTY<input id="pe-cantidad" type="number" min="1" value="1" style="width:7ch;text-align:center"></label>
+    <label style="flex:1">SKU / Código de barras<input id="pe-buscar" placeholder="Escanea o escribe y presiona Enter"
      oninput="sugerenciasCaptura('pe')" onkeydown="if(event.key==='Enter'){event.preventDefault();escanearCaptura('pe')}"></label>
    </div></div>
    <div class="resultado-cobro"><h3>Resultado del pedido</h3>
-    <label>Cambio con el que pagará $<input id="pe-pagara" type="number" min="0" oninput="pintarPedido()"></label>
-    <p>Cambio a dar: <b id="pe-cambio">$0.00</b></p>
-    <label>Fecha promesa<input id="pe-fecha" type="date"></label>
-    <label>Notas<input id="pe-notas" placeholder="Ej. pedido por WhatsApp"></label>
+    <label>Efectivo recibido $<input id="pe-pagara" type="number" min="0" oninput="pintarPedido()"></label>
+    <p>Cambio devuelto: <b id="pe-cambio">$0.00</b></p>
+    <p id="pe-folio-compra">Folio de compra: al aceptar</p>
+    <label>Notas<input id="pe-notas" placeholder="Notas del pedido"></label>
     <div class="row" style="align-items:stretch"><button class="grande sec" style="flex:1" onclick="cancelarPedido()">Cancelar</button><button class="grande" style="flex:1" onclick="crearPedido()">Aceptar pedido</button></div></div></div>
   <h3>Sugerencias</h3><div id="pe-sugerencias" class="sugerencias"></div>
+  <button class="grande sec" onclick="ir('pedidos')">Consultar tabla de pedidos</button>
   </div></section>
  <section id="pantalla-clientes-consulta" class="oculto"><button class="volver" onclick="volverAtras()">◀ Volver</button>
   <div class="panel"><h2>Consulta de clientes</h2><div id="clientes-historial-btns"></div><div id="clientes-tabla"></div></div></section>
@@ -2147,8 +2172,8 @@ async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw ne
   <button class="grande chico" onclick="toggleCampo(${c.id})">Cambiar</button></p>`).join('');
  $('explorador-modulos').innerHTML=Object.entries(E.metadata_tablas).map(([mod,tablas])=>
   `<h3>${mod}</h3><div class="acciones">${tablas.map(t=>`<button class="grande sec chico" onclick="abrirTabla('${t.tabla}')">${t.tabla} (${t.registros})</button>`).join('')}</div>`).join('');
- buscarClientePedido();buscarRepartidor();if($('pe-fecha'))$('pe-fecha').value=new Date().toISOString().slice(0,10);
- $('pe-producto').innerHTML=E.productos.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');
+ buscarClientePedido();buscarRepartidor();if($('pe-fecha-hora'))$('pe-fecha-hora').textContent=new Date().toLocaleString('es-MX');
+ if($('sm-producto'))$('sm-producto').innerHTML=E.productos.map(p=>`<option value="${p.id}">${p.sku} · ${p.nombre} · Existencia ${p.existencia}</option>`).join('');
  tablaExcel('pedidos',E.pedidos.map(pe=>{const f=pe.creado_en?new Date(pe.creado_en.replace(' ','T')):null;
   const horas=f?Math.max(0,(Date.now()-f)/36e5):0;
   return{folio:pe.folio,cliente:pe.cliente,total:pesos(pe.total_centavos),
@@ -2282,7 +2307,7 @@ const SECCIONES={
      ['lead_time_dias','Lead time días'],['es_principal','Principal']])]]]]},
  inventario:{titulo:'Inventario',grupos:[
   ['Captura',[['ALTAS · Dar de alta NP y localidad',()=>ir('altas')],
-   ['Ingreso',()=>ir('almacen')]]],
+   ['Ingreso',()=>ir('almacen')],['Salida manual autorizada',()=>ir('salida-manual')]]],
   ['Consulta',[['Reporte de inventario',()=>ir('inventarios')],
    ['Caducidades',()=>mostrarTabla('Caducidades próximas','inventario',
     (E.inventario||[]).filter(x=>x.proxima_caducidad),
@@ -2745,6 +2770,20 @@ function estadisticasCompras(){ir('tabla');
   ['proveedor','Proveedor'],['folio_compra','Folio compra']]};
  tablaExcel('compras-detalle-tabla',filas,_tablaActual.cols)}
 
+function alternarSkin(){const actual=document.body.dataset.skin;
+ document.body.dataset.skin=actual==='formal'?'cyberpunk':'formal';
+ toast('Skin '+(document.body.dataset.skin==='formal'?'Formal':'Cyberpunk'))}
+
+async function salidaManual(){const prod=E.productos.find(x=>x.id===+val('sm-producto'));
+ if(!prod)return;const cant=parseFloat(val('sm-cantidad'))||0;
+ if(cant<=0||!val('sm-razon').trim()){toast('Cantidad y razón son obligatorias');return}
+ const d=await post('/api/ajuste',{producto_id:prod.id,
+  existencia_real:Math.max(0,prod.existencia-cant),pin_gerente:val('sm-pin'),
+  motivo:'Salida manual: '+val('sm-razon')},'Salida registrada');
+ if(d&&!d.error){$('sm-resultado').innerHTML='<p><b>Folio de movimiento:</b> '+
+  new Date().toISOString()+' · '+esc(prod.nombre)+' · -'+cant+' · '+esc(val('sm-razon'))+'</p>';
+  ['sm-cantidad','sm-razon','sm-pin'].forEach(id=>$(id).value='')}}
+
 let _lineasPedido=[];
 function agregarLineaPedido(){const id=+val('pe-producto'),cant=parseFloat(val('pe-cantidad'))||0;
  const prod=E.productos.find(x=>x.id===id);
@@ -2821,7 +2860,7 @@ async function crearPedido(){if(!_lineasPedido.length){toast('Agrega al menos un
   val('pe-pagara')?'Pagará con $'+val('pe-pagara')+' · cambio $'+val('pe-cambio'):''].filter(Boolean).join(' · ');
  await post('/api/pedido',{cliente_id:val('pe-cliente')?+val('pe-cliente'):null,
   items:_lineasPedido.map(l=>({producto_id:l.producto_id,cantidad:l.cantidad})),
-  fecha_promesa:val('pe-fecha'),notas},'Pedido guardado');
+  fecha_promesa:new Date().toISOString().slice(0,10),notas},'Pedido guardado');
  _lineasPedido=[];['pe-buscar','pe-pagara','pe-notas','pe-cliente-buscar','pe-repartidor-buscar']
   .forEach(id=>{if($(id))$(id).value=''});
  if($('pe-sugerencias'))$('pe-sugerencias').innerHTML='Escanea un código o escribe para ver sugerencias.';
