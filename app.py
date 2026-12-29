@@ -717,21 +717,23 @@ def cancelar_venta(d):
     con.commit(); con.close(); return {"folio":folio,"estado":"cancelada"}
 
 
-def registrar_abono(cuenta_id, monto_centavos):
+def registrar_abono(cuenta_id, monto_centavos, tipo='cobrar'):
     con = db()
     try:
         con.execute("BEGIN")
-        c = con.execute("SELECT saldo_centavos FROM cuentas_por_cobrar WHERE id=? AND negocio_id=? AND estado='abierta'",
+        tabla="cuentas_por_pagar" if tipo=="pagar" else "cuentas_por_cobrar"
+        c = con.execute(f"SELECT saldo_centavos FROM {tabla} WHERE id=? AND negocio_id=? AND estado='abierta'",
                         (cuenta_id, NEGOCIO)).fetchone()
         if not c:
             raise ValueError("Cuenta no encontrada")
         monto = min(int(monto_centavos), c[0])
         if monto <= 0:
             raise ValueError("Monto inválido")
-        con.execute("INSERT INTO abonos (uuid,negocio_id,cuenta_cobrar_id,monto_centavos,forma) VALUES (?,?,?,?, 'efectivo')",
+        col="cuenta_pagar_id" if tipo=="pagar" else "cuenta_cobrar_id"
+        con.execute(f"INSERT INTO abonos (uuid,negocio_id,{col},monto_centavos,forma) VALUES (?,?,?,?, 'efectivo')",
                     (str(uuid.uuid4()), NEGOCIO, cuenta_id, monto))
         nuevo = c[0] - monto
-        con.execute("UPDATE cuentas_por_cobrar SET saldo_centavos=?, estado=? WHERE id=?",
+        con.execute(f"UPDATE {tabla} SET saldo_centavos=?, estado=? WHERE id=?",
                     (nuevo, "pagada" if nuevo == 0 else "abierta", cuenta_id))
         con.commit()
         return {"saldo_centavos": nuevo}
@@ -1869,6 +1871,12 @@ body[data-skin="aoe"] header,body[data-skin="aoe"] .encabezado,body[data-skin="a
 body[data-skin="aoe"] header h1{background:none!important;color:#e8c85a!important}
 body[data-skin="aoe"] .nube{display:none!important}
 body[data-skin="formal"] .nube,body[data-skin="formal"] .coche-nfs{display:none!important}
+
+/* Tablas tipo Excel: fondo blanco, celdas delimitadas */
+table{background:#ffffff!important;color:#111827!important;border-collapse:collapse!important}
+th{background:#e5e7eb!important;color:#111827!important;border:1px solid #9ca3af!important;padding:6px 8px!important}
+td{background:#ffffff!important;color:#111827!important;border:1px solid #d1d5db!important;padding:6px 8px!important}
+tr:nth-child(even) td{background:#f9fafb!important}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -3250,7 +3258,7 @@ async function iniciar(){
             if path == "/api/venta":
                 self.send_json(registrar_venta(data.get("items", []), data.get("forma", "efectivo"), data.get("pin_gerente"), data.get("recibido_centavos",0)))
             elif path == "/api/abono":
-                self.send_json(registrar_abono(data["cuenta_id"], data["monto_centavos"]))
+                self.send_json(registrar_abono(data["cuenta_id"], data["monto_centavos"], data.get("tipo","cobrar")))
             elif path == "/api/producto":
                 self.send_json(alta_producto(data))
             elif path == "/api/bom/simular":
