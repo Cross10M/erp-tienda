@@ -1812,6 +1812,15 @@ body[data-skin="formal"] button.sec,body[data-skin="formal"] .grande.sec{backgro
 body[data-skin="formal"] input,body[data-skin="formal"] select{background:#fff!important;border:2px inset #d4d0c8!important;color:#000!important}
 body[data-skin="formal"] th{background:#0058e6!important;color:#fff!important}
 body[data-skin="formal"] header,body[data-skin="formal"] #titulo{background:linear-gradient(90deg,#0058e6,#3a93ff)!important;color:#fff!important}
+
+body[data-skin="aoe"]{background:linear-gradient(180deg,#2e4a22,#1c2f16)!important;background-image:linear-gradient(180deg,#2e4a22,#1c2f16)!important;font-family:Georgia,serif!important}
+body[data-skin="aoe"] #fondo-valle,body[data-skin="aoe"] #cielo{display:none!important}
+body[data-skin="aoe"] .panel{background:linear-gradient(180deg,#e8d8a8,#d9c184)!important;color:#2b1d0e!important;border:3px solid #6b4f1d!important}
+body[data-skin="aoe"] h2{background:linear-gradient(90deg,#6b4f1d,#a67c2e)!important;color:#fff8dc!important;padding:6px 10px!important;margin:-12px -12px 12px!important}
+body[data-skin="aoe"] .tile{background:linear-gradient(180deg,#f0e0b0,#cbb26a)!important;color:#2b1d0e!important;border:3px outset #a67c2e!important}
+body[data-skin="aoe"] button,body[data-skin="aoe"] .grande{background:linear-gradient(180deg,#7a5a24,#5a3f16)!important;color:#fff8dc!important;border:2px outset #a67c2e!important}
+body[data-skin="aoe"] input,body[data-skin="aoe"] select{background:#fff8dc!important;color:#2b1d0e!important;border:2px inset #a67c2e!important}
+body[data-skin="aoe"] th{background:#6b4f1d!important;color:#fff8dc!important}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -1822,7 +1831,7 @@ body[data-skin="formal"] header,body[data-skin="formal"] #titulo{background:line
    <button class="tile" onclick="abrirSeccion('inventario')">3 · Inventario</button>
    <button class="tile" onclick="abrirSeccion('contabilidad')">4 · Contabilidad</button>
    <button class="tile" onclick="abrirSeccion('reportes')">5 · Reportes</button>
-   <button class="tile" onclick="alternarSkin()">Skin: Cyberpunk / Formal</button>
+   <button class="tile" onclick="alternarSkin()">Skin: Cyberpunk / Formal XP / Age of Empires</button>
   </div>
   <div class="panel"><h2>Hoy en tu tienda</h2><div id="resumen-hoy"></div>
   <h3>Actividades diarias pendientes</h3><div id="actividades-checklist"></div>
@@ -2178,7 +2187,11 @@ let E=null,cuenta={};
 const $=id=>document.getElementById(id), pesos=c=>'$'+(c/100).toLocaleString('es-MX',{minimumFractionDigits:2});
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('ver');setTimeout(()=>t.classList.remove('ver'),2600)}
 let _pilaNav=['menu'],_actual='menu';
-function ir(p){const i=_pilaNav.indexOf(p);if(i<0)_pilaNav.push(p);else _pilaNav.length=i+1;_actual=p;
+function reiniciarTextboxes(){document.querySelectorAll('main input').forEach(i=>{
+ if(i.type==='checkbox'||i.type==='radio')i.checked=false;
+ else if(i.type!=='hidden')i.value=''});
+ document.querySelectorAll('.sugerencias').forEach(s=>s.innerHTML='')}
+function ir(p){reiniciarTextboxes();const i=_pilaNav.indexOf(p);if(i<0)_pilaNav.push(p);else _pilaNav.length=i+1;_actual=p;
  document.querySelectorAll('main>section').forEach(s=>s.classList.add('oculto'));
  $('pantalla-'+p).classList.remove('oculto');window.scrollTo(0,0)}
 function volverAtras(){_pilaNav.pop();const destino=_pilaNav[_pilaNav.length-1]||'menu';
@@ -2329,7 +2342,7 @@ function pintarInventarios(){const el=$('inv-tabla');if(!el||!E.inventario)retur
 const SECCIONES={
  ventas:{titulo:'Ventas',grupos:[
   ['Captura',[['Vender',()=>ir('ventas')],['Dar de alta cliente',()=>ir('clientes-alta')],
-   ['Capturar pedido',()=>ir('pedido-nuevo')]]],
+   ]],
   ['Consulta',[['Ventas del día',()=>estadisticasVentasDia2()],
    ['Pedidos abiertos',()=>ir('pedidos')],['CRM clientes',()=>ir('crm')]]],
   ['Estadísticas',[['Ventas, cotizaciones y márgenes',()=>tablaMargenes()]]]]},
@@ -2683,15 +2696,29 @@ function estadisticasVentasDia2(){ir('tabla');
  const b=document.querySelector('#pantalla-tabla .grande');if(b)b.style.display='none';
  $('tabla-volver').onclick=()=>abrirSeccion('ventas');
  const dias={'dia':1,'semana':7,'mes':30,'trimestre':90,'anio':365}[_periodoVentas];
- const corte=Date.now()-dias*864e5;
- const ventas=(E.ventas_todas||[]).filter(v=>new Date(v.creado_en.replace(' ','T'))>=corte);
+ const corte=window._fechaInicial?new Date(window._fechaInicial):new Date(Date.now()-dias*864e5);
+ const fin=window._fechaFinal?new Date(window._fechaFinal+'T23:59:59'):new Date();
+ const ventas=(E.ventas_todas||[]).filter(v=>{const f=new Date(v.creado_en.replace(' ','T'));
+  return f>=corte&&f<=fin});
  const porHora={},porDia={};
  ventas.forEach(v=>{const f=new Date(v.creado_en.replace(' ','T'));
   const h=f.getHours();porHora[h]=(porHora[h]||0)+v.total_centavos;
   const d=f.toISOString().slice(0,10);porDia[d]=(porDia[d]||0)+v.total_centavos});
+
+ const pedidosHora={},diaSemana={},turno={Matutino:0,Vespertino:0};
+ const nombresDia=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+ ventas.forEach(v=>{const f=new Date(v.creado_en.replace(' ','T'));
+  pedidosHora[f.getHours()]=(pedidosHora[f.getHours()]||0)+1;
+  diaSemana[nombresDia[f.getDay()]]=(diaSemana[nombresDia[f.getDay()]]||0)+v.total_centavos;
+  turno[f.getHours()<15?'Matutino':'Vespertino']+=v.total_centavos});
+ const ordenDias=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
  const util=(E.ventas_tendencia||[]).reduce((a,d)=>a+(d.utilidad_centavos||0),0);
  const mvp=[...(E.margen||[])].sort((a,b)=>b.unidades_vendidas-a.unidades_vendidas)[0];
- $('tabla-excel').innerHTML='<label>Periodo <select onchange="_periodoVentas=this.value;estadisticasVentasDia2()">'+
+ $('tabla-excel').innerHTML='<label>Fecha inicial <input type="date" value="'+(window._fechaInicial||'')+
+  '" onchange="window._fechaInicial=this.value;estadisticasVentasDia2()"></label>'+
+  '<label>Fecha final <input type="date" value="'+(window._fechaFinal||'')+
+  '" onchange="window._fechaFinal=this.value;estadisticasVentasDia2()"></label>'+
+  '<label>Periodo <select onchange="_periodoVentas=this.value;window._fechaInicial=window._fechaFinal=null;estadisticasVentasDia2()">'+
   ['dia','semana','mes','trimestre','anio'].map(x=>'<option '+(x===_periodoVentas?'selected':'')+
    ' value="'+x+'">'+x+'</option>').join('')+'</select></label>'+
   '<p><b>Ventas del periodo:</b> '+pesos(ventas.reduce((a,v)=>a+v.total_centavos,0))+
@@ -2700,6 +2727,15 @@ function estadisticasVentasDia2(){ir('tabla');
   (mvp?'<p><b>Producto MVP:</b> '+esc(mvp.nombre)+' · '+mvp.unidades_vendidas+' unidades</p>':'')+
   graficaSVG('Horas de mayor venta','Hora del día','Ventas $',[{nombre:'Ventas',color:'#00e5ff',valores:Object.entries(porHora).sort().map(([,v])=>v/100)}],Object.entries(porHora).sort().map(([h])=>h+':00'))+
   graficaSVG('Tendencia de ventas','Fecha','Ventas $',[{nombre:'Ventas',color:'#ff2ea6',valores:Object.entries(porDia).sort().slice(-14).map(([,v])=>v/100)}],Object.entries(porDia).sort().slice(-14).map(([d])=>d))+
+  graficaSVG('Cantidad de pedidos por hora','Hora del día','Pedidos',
+   [{nombre:'Pedidos',color:'#7ab648',valores:Object.entries(pedidosHora).sort().map(([,v])=>v)}],
+   Object.entries(pedidosHora).sort().map(([h])=>h+':00'))+
+  graficaSVG('Comparativa días de la semana','Día','Ventas $',
+   [{nombre:'Ventas',color:'#0058e6',valores:ordenDias.map(d=>(diaSemana[d]||0)/100)}],ordenDias)+
+  graficaSVG('Comparativa por turno','Turno','Ventas $',
+   [{nombre:'Matutino',color:'#f59e0b',valores:[turno.Matutino/100,0]},
+    {nombre:'Vespertino',color:'#6b4f1d',valores:[0,turno.Vespertino/100]}],
+   ['Matutino','Vespertino'])+
   radarSVG()+'<h3>Movimientos por turno</h3><div id="turno-tabla"></div>'+
   '<h3>Detalle extraíble de ventas · consulta y extracción en la misma tabla</h3><div id="ventas-dia-tabla"></div>';
  tablaExcel('turno-tabla',(E.movimientos_turno||[]).map(m=>({turno:m.turno,hora:m.hora+':00',
@@ -2813,9 +2849,10 @@ function estadisticasCompras(){ir('tabla');
   ['proveedor','Proveedor'],['folio_compra','Folio compra']]};
  tablaExcel('compras-detalle-tabla',filas,_tablaActual.cols)}
 
-function alternarSkin(){const actual=document.body.dataset.skin;
- document.body.dataset.skin=actual==='formal'?'cyberpunk':'formal';
- toast('Skin '+(document.body.dataset.skin==='formal'?'Formal':'Cyberpunk'))}
+function alternarSkin(){const orden=['cyberpunk','formal','aoe'];
+ const i=orden.indexOf(document.body.dataset.skin);
+ document.body.dataset.skin=orden[(i+1)%orden.length];
+ toast('Skin '+({cyberpunk:'Cyberpunk',formal:'Formal Windows XP',aoe:'Age of Empires'}[document.body.dataset.skin]))}
 
 async function salidaManual(){const prod=E.productos.find(x=>x.id===+val('sm-producto'));
  if(!prod)return;const cant=parseFloat(val('sm-cantidad'))||0;
@@ -2834,6 +2871,11 @@ setInterval(async()=>{if(window._ventaBloqueada)return;
     E.productos.find(x=>String(x.codigo_barras||'')===codigo);
    if(prod)agregar(prod.id);else toast('Lector: código '+codigo+' no dado de alta')}
  }catch(e){}},2000);
+
+function tipoCaptura(q){q=(q||'').trim();
+ if(/^\d{8,14}$/.test(q))return 'Código de barras';
+ if(/^NP-/i.test(q))return 'SKU / NP local';
+ return 'Texto / nombre'}
 
 let _lineasPedido=[];
 function agregarLineaPedido(){const id=+val('pe-producto'),cant=parseFloat(val('pe-cantidad'))||0;
