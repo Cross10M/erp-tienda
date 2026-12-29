@@ -2481,11 +2481,17 @@ function agregarConCantidad(id){const cant=cantidadValida();if(cant===null)retur
  $('buscar').value='';pintarProductos();$('buscar').focus()}
 
 function val(id){const e=$(id);return e?e.value:''}
-let post=async function(ruta,datos,msg,pantalla){try{const r=await fetch(ruta,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(datos||{})});
- const d=await r.json().catch(()=>({error:'Respuesta no válida del servidor'}));
- if(!r.ok||d.error){toast(d.error||'No se pudo guardar');return d}
+let post=async function(ruta,datos,msg,pantalla){let d;
+ try{const r=await fetch(ruta,{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(datos||{})});
+  d=await r.json().catch(()=>({error:'Respuesta no válida del servidor'}));
+  if(!r.ok||d.error){toast(d.error||'No se pudo guardar');return d}
+ }catch(e){toast('No se confirmó si guardó: revisa la tabla antes de repetir la captura para no duplicar. Si el ERP no responde, cierra la terminal anterior, corre py app.py y recarga con Ctrl+F5.');
+  return{error:String(e)}}
  if(msg)toast(msg+(d.folio?' · Folio '+d.folio:''));
- await cargar();if(pantalla)ir(pantalla);return d}catch(e){toast('El navegador no alcanzó al ERP en 127.0.0.1:8765. Cierra la terminal anterior, vuelve a correr py app.py tras el git pull y recarga con Ctrl+F5.');return{error:String(e)}}};
+ try{await cargar();if(pantalla)ir(pantalla)}
+ catch(e){toast('Sí guardó'+(d.folio?' · Folio '+d.folio:'')+', pero la pantalla no se refrescó. No repitas la captura; recarga con Ctrl+F5.')}
+ return d}
 function altaClienteTodo(){post('/api/cliente',{nombre:val('a-cli-nombre'),telefono:val('a-cli-tel'),email:val('a-cli-email'),rfc:val('a-cli-rfc'),limite_credito:val('a-cli-limite')},'Cliente guardado')}
 function altaProveedorTodo(){post('/api/proveedor',{nombre:val('a-prov-nombre'),tipo:val('a-prov-tipo'),contacto:val('a-prov-contacto'),telefono:val('a-prov-tel'),email:val('a-prov-email'),rfc:val('a-prov-rfc'),dias_credito:val('a-prov-credito'),dias_surte:val('a-prov-dias-surte'),frecuencia_surtido:val('a-prov-frecuencia')},'Proveedor guardado')}
 function altaProductoTodo(){post('/api/producto',{nombre:val('a-prod-nombre'),precio:val('a-prod-precio'),costo:val('a-prod-costo'),codigo_barras:val('a-prod-codigo'),categoria:val('a-prod-categoria'),marca:val('a-prod-marca'),unidad_medida:val('a-prod-unidad'),presentacion:val('a-prod-presentacion'),vigencia_dias:val('a-prod-vigencia'),proveedor_id:val('a-prod-proveedor')||null,existencia:val('a-prod-existencia')},'Producto guardado')}
@@ -2946,6 +2952,16 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers(); self.wfile.write(body)
     def do_GET(self):
+        # Sin esto, un error interno corta la conexion y el navegador lo
+        # reporta como si el ERP estuviera apagado.
+        try:
+            self._get()
+        except Exception:
+            try:
+                self.send_json({"error": "Error interno del ERP; revisa la terminal"}, 500)
+            except Exception:
+                pass
+    def _get(self):
         ruta=urlparse(self.path).path
         if ruta == "/escena-valle.webp":
             import base64 as _b64
