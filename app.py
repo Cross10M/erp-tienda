@@ -2239,7 +2239,7 @@ function reiniciarTextboxes(){document.querySelectorAll('main input').forEach(i=
  if(i.type==='checkbox'||i.type==='radio')i.checked=false;
  else if(i.type!=='hidden')i.value=''});
  document.querySelectorAll('.sugerencias').forEach(s=>s.innerHTML='')}
-function ir(p){reiniciarTextboxes();const i=_pilaNav.indexOf(p);if(i<0)_pilaNav.push(p);else _pilaNav.length=i+1;_actual=p;
+function ir(p){reiniciarTextboxes();if(/estadisticas|ventas-dia|compras/.test(p))cargar();const i=_pilaNav.indexOf(p);if(i<0)_pilaNav.push(p);else _pilaNav.length=i+1;_actual=p;
  document.querySelectorAll('main>section').forEach(s=>s.classList.add('oculto'));
  $('pantalla-'+p).classList.remove('oculto');window.scrollTo(0,0)}
 function volverAtras(){_pilaNav.pop();const destino=_pilaNav[_pilaNav.length-1]||'menu';
