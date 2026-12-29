@@ -1877,6 +1877,19 @@ table{background:#ffffff!important;color:#111827!important;border-collapse:colla
 th{background:#e5e7eb!important;color:#111827!important;border:1px solid #9ca3af!important;padding:6px 8px!important}
 td{background:#ffffff!important;color:#111827!important;border:1px solid #d1d5db!important;padding:6px 8px!important}
 tr:nth-child(even) td{background:#f9fafb!important}
+
+/* Sugerencias en recuadro fijo: no agrandan la página */
+.sugerencias,#productos{height:320px;max-height:320px;overflow-y:auto;overflow-x:hidden;
+ border:2px solid #2563eb;border-radius:8px;padding:8px;background:#eff6ff}
+.sugerencia{display:flex;justify-content:space-between;align-items:center;gap:8px;
+ padding:6px 8px;border-bottom:1px solid #bfdbfe;background:#ffffff}
+@media(max-width:700px){.sugerencias,#productos{height:240px;max-height:240px;width:100%}}
+
+/* POS: Cuenta y Sugerencias izquierda, Cobro derecha compacto */
+.pos{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}
+.pos-sugerencias{grid-column:1}
+.resultado-cobro{grid-column:2;grid-row:1/span 2}
+@media(max-width:800px){.pos{grid-template-columns:1fr}.resultado-cobro{grid-column:1;grid-row:auto}}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -1931,9 +1944,9 @@ tr:nth-child(even) td{background:#f9fafb!important}
      <h2 id="gracias-titulo" style="display:none">¡Gracias por su compra!</h2><p id="gracias-folio"></p>
      <button class="grande" id="btn-continuar-venta" style="display:none" onclick="continuarVenta()">Continuar</button>
    </div>
-   </div>
-   <div>
+   <div class="pos-sugerencias">
     <h3>Sugerencias</h3><div id="productos" class="sugerencias"></div>
+   </div>
    </div>
   </div>
   <div id="cotizar-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50">
