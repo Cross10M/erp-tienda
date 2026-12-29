@@ -1813,14 +1813,25 @@ body[data-skin="formal"] input,body[data-skin="formal"] select{background:#fff!i
 body[data-skin="formal"] th{background:#0058e6!important;color:#fff!important}
 body[data-skin="formal"] header,body[data-skin="formal"] #titulo{background:linear-gradient(90deg,#0058e6,#3a93ff)!important;color:#fff!important}
 
-body[data-skin="aoe"]{background:linear-gradient(180deg,#2e4a22,#1c2f16)!important;background-image:linear-gradient(180deg,#2e4a22,#1c2f16)!important;font-family:Georgia,serif!important}
+
+/* Skin Age of Empires: piedra oscura, dorado, banners rojos, acento naranja HUD */
+body[data-skin="aoe"]{background:radial-gradient(ellipse at center,#3a2c1c 0,#171008 75%)!important;background-image:radial-gradient(ellipse at center,#3a2c1c 0,#171008 75%)!important;font-family:Georgia,'Times New Roman',serif!important;color:#f5e6c4!important}
 body[data-skin="aoe"] #fondo-valle,body[data-skin="aoe"] #cielo{display:none!important}
-body[data-skin="aoe"] .panel{background:linear-gradient(180deg,#e8d8a8,#d9c184)!important;color:#2b1d0e!important;border:3px solid #6b4f1d!important}
-body[data-skin="aoe"] h2{background:linear-gradient(90deg,#6b4f1d,#a67c2e)!important;color:#fff8dc!important;padding:6px 10px!important;margin:-12px -12px 12px!important}
-body[data-skin="aoe"] .tile{background:linear-gradient(180deg,#f0e0b0,#cbb26a)!important;color:#2b1d0e!important;border:3px outset #a67c2e!important}
-body[data-skin="aoe"] button,body[data-skin="aoe"] .grande{background:linear-gradient(180deg,#7a5a24,#5a3f16)!important;color:#fff8dc!important;border:2px outset #a67c2e!important}
-body[data-skin="aoe"] input,body[data-skin="aoe"] select{background:#fff8dc!important;color:#2b1d0e!important;border:2px inset #a67c2e!important}
-body[data-skin="aoe"] th{background:#6b4f1d!important;color:#fff8dc!important}
+body[data-skin="aoe"] .panel{background:linear-gradient(180deg,rgba(43,32,20,.96),rgba(24,17,10,.96))!important;color:#f5e6c4!important;border:2px solid #c9a227!important;outline:1px solid #5a3f16!important;border-radius:2px!important}
+body[data-skin="aoe"] h1,body[data-skin="aoe"] h2,body[data-skin="aoe"] h3{color:#e8c85a!important;text-transform:uppercase!important;letter-spacing:2px!important;text-shadow:2px 2px 0 #000!important}
+body[data-skin="aoe"] h2{background:linear-gradient(90deg,#5a0f0f,#8b1a1a,#5a0f0f)!important;border:1px solid #c9a227!important;padding:8px 12px!important;text-align:center!important}
+body[data-skin="aoe"] .tile{background:linear-gradient(180deg,#3a2c1c,#241a0e)!important;color:#f5e6c4!important;border:2px solid #c9a227!important;border-radius:2px!important;text-transform:uppercase!important;letter-spacing:1px!important}
+body[data-skin="aoe"] .tile:hover{background:linear-gradient(180deg,#8b1a1a,#5a0f0f)!important;color:#fff8dc!important}
+body[data-skin="aoe"] button,body[data-skin="aoe"] .grande{background:linear-gradient(180deg,#a31f1f,#6b1010)!important;color:#ffe9a8!important;border:2px solid #c9a227!important;border-radius:2px!important;text-transform:uppercase!important;letter-spacing:1px!important}
+body[data-skin="aoe"] button.sec,body[data-skin="aoe"] .grande.sec{background:linear-gradient(180deg,#4a3820,#2b1f10)!important;color:#e8c85a!important}
+body[data-skin="aoe"] input,body[data-skin="aoe"] select,body[data-skin="aoe"] textarea{background:#171008!important;color:#ffb347!important;border:1px solid #c9a227!important}
+body[data-skin="aoe"] label,body[data-skin="aoe"] p,body[data-skin="aoe"] span,body[data-skin="aoe"] td{color:#f5e6c4!important}
+body[data-skin="aoe"] th{background:#5a0f0f!important;color:#ffe9a8!important;border-color:#c9a227!important;text-transform:uppercase!important}
+body[data-skin="aoe"] td{border-color:#5a3f16!important}
+body[data-skin="aoe"] .cuenta-ticket,body[data-skin="aoe"] .resultado-cobro,body[data-skin="aoe"] .sugerencias{background:rgba(23,16,8,.95)!important;color:#f5e6c4!important;border:2px solid #c9a227!important}
+body[data-skin="aoe"] .total{color:#ffb347!important}
+body[data-skin="aoe"] #seccion-botones h3{color:#e8c85a!important;border-bottom:2px solid #c9a227!important}
+body[data-skin="aoe"] #seccion-botones .tile{background:linear-gradient(180deg,#3a2c1c,#241a0e)!important;color:#f5e6c4!important;border:2px solid #c9a227!important}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
