@@ -31,6 +31,10 @@ def guardar_receta(con, negocio, d):
         raise ValueError("Agrega componentes con cantidad mayor a cero")
     if producto in partes or any(_usa(con, c, producto) for c in partes):
         raise ValueError("Un producto no puede ser componente de sí mismo")
+    ya=con.execute("SELECT id FROM bom_encabezado WHERE negocio_id=? AND producto_id=? AND activo=1",
+                   (negocio,producto)).fetchone()
+    if ya and not d.get("confirmar_reemplazo"):
+        raise ValueError("Este SKU ya tiene receta activa. Confirma el reemplazo para sobreescribirla.")
     con.execute("UPDATE bom_encabezado SET activo=0 WHERE negocio_id=? AND producto_id=?", (negocio, producto))
     bom = con.execute("""INSERT INTO bom_encabezado (uuid,negocio_id,producto_id,nombre)
         SELECT ?,?,id,nombre FROM productos WHERE id=?""", (str(uuid.uuid4()), negocio, producto)).lastrowid

@@ -81,6 +81,7 @@ def asegurar_base():
     _col("productos","categoria","TEXT"); _col("productos","marca","TEXT"); _col("productos","presentacion","TEXT")
     _col("productos","unidad_medida","TEXT"); _col("productos","vigencia_dias","INTEGER")
     _col("producto_proveedores","vigencia_dias","INTEGER")
+    _col("producto_proveedores","moq","INTEGER DEFAULT 1")
     _col("venta_detalle","descuento_pct","REAL DEFAULT 0")
     _col("venta_detalle","descuento_motivo","TEXT")
     _col("venta_detalle","precio_lista_centavos","INTEGER")
@@ -320,6 +321,34 @@ def _productos_con_precio_final(q):
     return rows
 
 
+def simular_bom(con, data):
+    import random
+    rng=random.Random(20261229)
+    padres=hijos=0
+    base=con.execute("SELECT COALESCE(MAX(id),0) FROM productos").fetchone()[0]
+    ids_hijo=[]
+    for i in range(700):
+        cur=con.execute("""INSERT OR IGNORE INTO productos (uuid,negocio_id,sku,nombre,precio_centavos,costo_centavos,activo)
+            VALUES (?,?,?, ?,?,?,1)""",(str(uuid.uuid4()),NEGOCIO,f"SIM-H-{i+1:04d}",
+            f"Material simulado {i+1}",rng.randint(500,5000),rng.randint(200,3000)))
+        if cur.lastrowid: ids_hijo.append(cur.lastrowid); hijos+=1
+    if not ids_hijo:
+        ids_hijo=[r[0] for r in con.execute("SELECT id FROM productos WHERE sku LIKE 'SIM-H-%'")]
+    for i in range(200):
+        cur=con.execute("""INSERT OR IGNORE INTO productos (uuid,negocio_id,sku,nombre,precio_centavos,costo_centavos,activo)
+            VALUES (?,?,?, ?,?,?,1)""",(str(uuid.uuid4()),NEGOCIO,f"SIM-P-{i+1:04d}",
+            f"Producto padre simulado {i+1}",rng.randint(3000,20000),rng.randint(1500,10000)))
+        if not cur.lastrowid: continue
+        pid=cur.lastrowid; padres+=1
+        bom=con.execute("INSERT INTO bom_encabezado (uuid,negocio_id,producto_id,nombre) VALUES (?,?,?,?)",
+            (str(uuid.uuid4()),NEGOCIO,pid,f"Receta simulada {i+1}")).lastrowid
+        for comp in rng.sample(ids_hijo,rng.randint(2,6)):
+            con.execute("INSERT INTO bom_detalle (bom_id,componente_id,cantidad_por_unidad) VALUES (?,?,?)",
+                (bom,comp,round(rng.uniform(0.5,5),2)))
+            con.execute("""INSERT OR IGNORE INTO inventario (producto_id,almacen_id,lote,cantidad)
+                VALUES (?,1,'SIM',100)""",(comp,))
+    return {"padres":padres,"hijos":hijos}
+
 def estado():
     con = db()
     q = lambda sql, p=(): [dict(r) for r in con.execute(sql, p)]
@@ -436,8 +465,8 @@ def estado():
           (SELECT COUNT(*) FROM pedidos WHERE negocio_id=? AND estado='pendiente') AS pedidos_pendientes""",
           (NEGOCIO,)*6)[0],
         "siguiente_sku": "NP-%06d" % (q("SELECT COALESCE(MAX(CAST(substr(sku,4) AS INTEGER)),0)+1 AS n FROM productos WHERE negocio_id=? AND sku LIKE 'NP-%'",(NEGOCIO,))[0]["n"]),
-        "producto_proveedores": q("""SELECT pp.producto_id, pr.folio, pr.nombre, pp.precio_compra_centavos, pp.lead_time_dias, pp.es_principal
-                                     FROM producto_proveedores pp JOIN proveedores pr ON pr.id=pp.proveedor_id WHERE pp.activo=1"""),
+        "producto_proveedores": q("""SELECT pp.producto_id, p.sku, p.nombre AS producto, pr.folio, pr.nombre AS proveedor, pp.codigo_proveedor AS sku_proveedor, pp.precio_compra_centavos, pp.lead_time_dias, pp.moq, pp.es_principal
+                                     FROM producto_proveedores pp JOIN proveedores pr ON pr.id=pp.proveedor_id JOIN productos p ON p.id=pp.producto_id WHERE pp.activo=1"""),
         "tablas_depto":TABLAS_DEPTO,"departamentos": q("SELECT id,nombre FROM departamentos WHERE negocio_id=? AND activo=1",(NEGOCIO,)),
         "usuarios": q("""SELECT u.id,u.nombre,u.rol,u.activo,COALESCE(d.nombre,'Sin departamento') AS departamento
                              FROM usuarios u LEFT JOIN departamentos d ON d.id=u.departamento_id WHERE u.negocio_id=?""",(NEGOCIO,)),
@@ -1832,6 +1861,14 @@ body[data-skin="aoe"] .cuenta-ticket,body[data-skin="aoe"] .resultado-cobro,body
 body[data-skin="aoe"] .total{color:#ffb347!important}
 body[data-skin="aoe"] #seccion-botones h3{color:#e8c85a!important;border-bottom:2px solid #c9a227!important}
 body[data-skin="aoe"] #seccion-botones .tile{background:linear-gradient(180deg,#3a2c1c,#241a0e)!important;color:#f5e6c4!important;border:2px solid #c9a227!important}
+
+body[data-skin="aoe"] *{box-shadow:none!important;text-shadow:none!important}
+body[data-skin="aoe"] header,body[data-skin="aoe"] .encabezado,body[data-skin="aoe"] #reloj{
+ background:linear-gradient(180deg,#3a2c1c,#241a0e)!important;color:#e8c85a!important;
+ border:2px solid #c9a227!important}
+body[data-skin="aoe"] header h1{background:none!important;color:#e8c85a!important}
+body[data-skin="aoe"] .nube{display:none!important}
+body[data-skin="formal"] .nube,body[data-skin="formal"] .coche-nfs{display:none!important}
 </style></head><body>
 <img id="fondo-valle" src="/escena-valle.webp" alt="" aria-hidden="true"><div id="cielo"></div>
 <header><h1 id="titulo">Mi Tienda</h1><div id="reloj"></div></header>
@@ -2210,7 +2247,7 @@ function volverAtras(){_pilaNav.pop();const destino=_pilaNav[_pilaNav.length-1]|
  $('pantalla-'+destino).classList.remove('oculto');window.scrollTo(0,0)}
 async function cargar(){try{const r=await fetch('/api/estado');if(!r.ok)throw new Error('El servidor respondió '+r.status);
  E=await r.json()}catch(e){const d=$('error');d.style.display='block';
- d.innerHTML='<h2>Algo no cargó</h2><p>'+e.message+'</p><p>Revisa que la terminal siga abierta con <b>py app.py</b> y recarga la página.</p>';return}document.body.dataset.skin=E.skin;
+ d.innerHTML='<h2>Algo no cargó</h2><p>'+e.message+'</p><p>Revisa que la terminal siga abierta con <b>py app.py</b> y recarga la página.</p>';return}document.body.dataset.skin=localStorage.getItem('erp-skin')||E.skin;
  pintarActividades();pintarCRM();pintarInventarios();
  $('titulo').textContent=E.negocio.nombre;
  if($('buscar'))$('buscar').value=''; pintarProductos();
@@ -2863,6 +2900,7 @@ function estadisticasCompras(){ir('tabla');
 function alternarSkin(){const orden=['cyberpunk','formal','aoe'];
  const i=orden.indexOf(document.body.dataset.skin);
  document.body.dataset.skin=orden[(i+1)%orden.length];
+ localStorage.setItem('erp-skin',document.body.dataset.skin);
  toast('Skin '+({cyberpunk:'Cyberpunk',formal:'Formal Windows XP',aoe:'Age of Empires'}[document.body.dataset.skin]))}
 
 async function salidaManual(){const prod=E.productos.find(x=>x.id===+val('sm-producto'));
@@ -3215,6 +3253,8 @@ async function iniciar(){
                 self.send_json(registrar_abono(data["cuenta_id"], data["monto_centavos"]))
             elif path == "/api/producto":
                 self.send_json(alta_producto(data))
+            elif path == "/api/bom/simular":
+                self.send_json(en_transaccion(simular_bom, data))
             elif path == "/api/bom/receta":
                 self.send_json(en_transaccion(bom.guardar_receta, data))
             elif path == "/api/bom/producir":
